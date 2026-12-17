@@ -74,6 +74,11 @@
       letter-spacing: 0.16em;
       text-transform: uppercase;
       pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.8s ease;
+    }
+    .sub.hidden {
+      opacity: 0;
     }
 
     .audio-btn {
@@ -210,7 +215,7 @@
     <div class="hint-small" id="statusText">Type a song title and tap Play, or paste a YouTube link</div>
   </div>
 
-  <div class="sub">Drag to rotate • Pinch to zoom</div>
+  <div class="sub" id="hintText">Drag to rotate • Pinch to zoom</div>
 
   <!-- Independent background audio (1%) -->
   <div id="bg-yt-player"></div>
@@ -349,8 +354,9 @@
     scene.background = new THREE.Color('#3a060a');
     scene.fog = new THREE.FogExp2('#3a060a', 0.055);
 
+    // Kamera biraz daha yukarıda
     const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 6.2, 13.8);
+    camera.position.set(0, 7.6, 14.2);
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -376,10 +382,20 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.target.set(0, 3.3, 0);
+    controls.target.set(0, 3.6, 0);
     controls.minDistance = 6.5;
     controls.maxDistance = 20;
     controls.maxPolarAngle = Math.PI / 1.92;
+
+    // Kullanıcı ekranı döndürdüğünde / dokunduğunda alt yazıyı fade out ile kapat
+    const hintText = document.getElementById('hintText');
+    let hintHidden = false;
+    controls.addEventListener('start', () => {
+      if (!hintHidden) {
+        hintHidden = true;
+        hintText.classList.add('hidden');
+      }
+    });
 
     scene.add(new THREE.AmbientLight('#ffd9d9', 0.35));
 
@@ -412,20 +428,29 @@
     trunk.position.y = 0.75;
     treeGroup.add(trunk);
 
+    // İç boşlukları tamamen kapatan koyu dolgu konisi
+    const coreCone = new THREE.Mesh(
+      new THREE.ConeGeometry(1.75, 5.1, 24),
+      new THREE.MeshStandardMaterial({ color: '#071d12', roughness: 0.95 })
+    );
+    coreCone.position.y = 3.6;
+    treeGroup.add(coreCone);
+
     const foliageColors = ['#0c2e1e', '#103b26', '#0a2417', '#16472f'];
-    const twigGeo = new THREE.ConeGeometry(0.28, 1.15, 5);
+    const twigGeo = new THREE.ConeGeometry(0.32, 1.25, 5);
     twigGeo.rotateX(Math.PI / 2);
 
-    const tierCount = 13;
+    // Sık ve dolgun dal katmanları (boşluksuz)
+    const tierCount = 22;
     for (let t = 0; t < tierCount; t++) {
       const progress = t / (tierCount - 1);
-      const y = 1.15 + progress * 4.95;
+      const y = 1.05 + progress * 5.15;
       const tierRadius = (1 - progress * 0.88) * 2.35 + 0.18;
-      const branchesInTier = Math.max(8, Math.floor((1 - progress * 0.65) * 34));
+      const branchesInTier = Math.max(10, Math.floor((1 - progress * 0.62) * 38));
 
       for (let b = 0; b < branchesInTier; b++) {
-        const angle = (b / branchesInTier) * Math.PI * 2 + t * 0.42 + (Math.random() - 0.5) * 0.18;
-        const rJitter = tierRadius * (0.78 + Math.random() * 0.32);
+        const angle = (b / branchesInTier) * Math.PI * 2 + t * 0.38 + (Math.random() - 0.5) * 0.15;
+        const rJitter = tierRadius * (0.76 + Math.random() * 0.28);
 
         const mat = new THREE.MeshStandardMaterial({
           color: foliageColors[Math.floor(Math.random() * foliageColors.length)],
@@ -434,18 +459,18 @@
         });
 
         const branch = new THREE.Mesh(twigGeo, mat);
-        const s = (1 - progress * 0.48) * (0.8 + Math.random() * 0.45);
-        branch.scale.set(s * 1.15, s * 0.58, s * 1.25);
+        const s = (1 - progress * 0.45) * (0.9 + Math.random() * 0.45);
+        branch.scale.set(s * 1.25, s * 0.68, s * 1.32);
 
         branch.position.set(
-          Math.cos(angle) * rJitter * 0.55,
-          y + (Math.random() - 0.5) * 0.16,
-          Math.sin(angle) * rJitter * 0.55
+          Math.cos(angle) * rJitter * 0.52,
+          y + (Math.random() - 0.5) * 0.12,
+          Math.sin(angle) * rJitter * 0.52
         );
 
         branch.lookAt(
           Math.cos(angle) * (rJitter + 2),
-          y - 0.85 + progress * 0.45,
+          y - 0.78 + progress * 0.4,
           Math.sin(angle) * (rJitter + 2)
         );
         treeGroup.add(branch);
@@ -459,7 +484,7 @@
       const p = i / steps;
       const angle = p * Math.PI * 2 * spiralTurns;
       const y = 1.05 + p * 5.25;
-      const r = (1 - p * 0.88) * 1.92 + 0.08;
+      const r = (1 - p * 0.88) * 1.98 + 0.08;
       spiralPoints.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
     }
 
@@ -504,7 +529,7 @@
       const p = 0.08 + Math.random() * 0.78;
       const angle = Math.random() * Math.PI * 2;
       const y = 1.15 + p * 4.8;
-      const r = (1 - p * 0.86) * 1.85;
+      const r = (1 - p * 0.86) * 1.9;
       const b = new THREE.Mesh(baubleGeo, baubleMats[i % baubleMats.length]);
       b.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
       const sc = 0.8 + Math.random() * 0.45;
