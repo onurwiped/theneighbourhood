@@ -3,43 +3,69 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Neighbourhood - 3D Christmas Tree</title>
+  <title>The Neighbourhood — Editorial 3D Tree</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       overflow: hidden;
-      background-color: #a81018;
-      font-family: 'Helvetica Neue', Arial, sans-serif;
+      background-color: #160406;
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     }
     canvas { display: block; }
-    .label {
-      position: absolute;
-      top: 28px;
+
+    /* Film greni overlay */
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0.08;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Editorial vinyet */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9;
+      background: radial-gradient(circle at 50% 45%, rgba(168,16,24,0) 35%, rgba(10,1,2,0.72) 100%);
+    }
+
+    .brand {
+      position: fixed;
+      top: 32px;
       left: 32px;
-      color: #f4f1ea;
-      letter-spacing: 0.12em;
-      font-size: 16px;
-      font-weight: 700;
-      line-height: 1.2;
+      z-index: 11;
+      color: #f4efe6;
+      letter-spacing: 0.22em;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
       pointer-events: none;
       text-transform: uppercase;
-      opacity: 0.92;
+      opacity: 0.9;
     }
-    .hint {
-      position: absolute;
-      bottom: 20px;
+
+    .sub {
+      position: fixed;
+      bottom: 26px;
       width: 100%;
+      z-index: 11;
       text-align: center;
-      color: rgba(255, 255, 255, 0.55);
-      font-size: 12px;
-      letter-spacing: 0.08em;
+      color: rgba(244, 239, 230, 0.45);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
       pointer-events: none;
     }
   </style>
 </head>
 <body>
-  <div class="label">THE<br>NEIGHBOURHOOD</div>
-  <div class="hint">Döndürmek için sürükle • Yakınlaştırmak için kaydır</div>
+  <div class="grain"></div>
+  <div class="vignette"></div>
+  <div class="brand">THE<br>NEIGHBOURHOOD<br><span style="opacity:.45;font-size:10px;letter-spacing:0.28em">@NBHDTIMES</span></div>
+  <div class="sub">Döndürmek için sürükle • Yakınlaştır</div>
 
   <script type="importmap">
     {
@@ -53,242 +79,263 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
-    // Sahne & Kamera
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#a81018');
-    scene.fog = new THREE.Fog('#a81018', 16, 36);
+    scene.background = new THREE.Color('#3a060a');
+    scene.fog = new THREE.FogExp2('#3a060a', 0.055);
 
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 3.8, 12.5);
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 3.6, 13.5);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
     document.body.appendChild(renderer.domElement);
+
+    // Post-processing: Yumuşak Bloom
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.55,  // güç
+      0.75,  // yumuşaklık (radius)
+      0.42   // eşik (threshold)
+    );
+    composer.addPass(bloomPass);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.target.set(0, 2.7, 0);
-    controls.minDistance = 6;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 3.0, 0);
+    controls.minDistance = 6.5;
     controls.maxDistance = 20;
-    controls.maxPolarAngle = Math.PI / 1.9;
+    controls.maxPolarAngle = Math.PI / 1.92;
 
-    // Işıklar
-    const ambient = new THREE.AmbientLight('#ffe8e8', 0.85);
-    scene.add(ambient);
+    // Sinematik Işıklandırma
+    scene.add(new THREE.AmbientLight('#ffd9d9', 0.35));
 
-    const keyLight = new THREE.DirectionalLight('#fff5e6', 1.4);
-    keyLight.position.set(6, 10, 8);
-    keyLight.castShadow = true;
+    const keyLight = new THREE.SpotLight('#ffe9cc', 65, 30, Math.PI / 4.5, 0.65);
+    keyLight.position.set(5, 11, 7);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#ff6b6b', 0.6);
-    rimLight.position.set(-7, 5, -6);
+    const rimLight = new THREE.DirectionalLight('#ff2e3b', 1.4);
+    rimLight.position.set(-7, 4, -6);
     scene.add(rimLight);
 
-    // Ana grup
+    const bottomGlow = new THREE.PointLight('#ffaa55', 6, 10);
+    bottomGlow.position.set(0, 0.8, 1.5);
+    scene.add(bottomGlow);
+
+    // Ana Grup
     const treeGroup = new THREE.Group();
     scene.add(treeGroup);
 
     // Zemin
     const floor = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.5, 4.8, 0.15, 40),
-      new THREE.MeshStandardMaterial({ color: '#8a0c13', roughness: 0.9 })
+      new THREE.CircleGeometry(14, 64),
+      new THREE.MeshStandardMaterial({ color: '#240306', roughness: 0.88, metalness: 0.1 })
     );
-    floor.position.y = -0.08;
-    floor.receiveShadow = true;
+    floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
 
     // Gövde
     const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.45, 1.4, 12),
-      new THREE.MeshStandardMaterial({ color: '#6b3e26', roughness: 0.9 })
+      new THREE.CylinderGeometry(0.24, 0.38, 1.5, 14),
+      new THREE.MeshStandardMaterial({ color: '#2b1912', roughness: 0.95 })
     );
-    trunk.position.y = 0.7;
-    trunk.castShadow = true;
+    trunk.position.y = 0.75;
     treeGroup.add(trunk);
 
-    // Ağaç katmanları
-    const foliageMat = new THREE.MeshStandardMaterial({
-      color: '#1b6e42',
-      roughness: 0.75,
-      flatShading: true
-    });
+    // Dal / İğne Katmanları
+    const foliageColors = ['#0c2e1e', '#103b26', '#0a2417', '#16472f'];
+    const twigGeo = new THREE.ConeGeometry(0.28, 1.15, 5);
+    twigGeo.rotateX(Math.PI / 2); // Yatay uzanan dal formu
 
-    const layers = [
-      { r: 2.35, h: 2.0, y: 2.0 },
-      { r: 1.95, h: 1.9, y: 3.1 },
-      { r: 1.5,  h: 1.75, y: 4.15 },
-      { r: 1.05, h: 1.55, y: 5.1 },
-      { r: 0.6,  h: 1.2,  y: 5.95 }
-    ];
+    const tierCount = 13;
+    for (let t = 0; t < tierCount; t++) {
+      const progress = t / (tierCount - 1);
+      const y = 1.15 + progress * 4.95;
+      const tierRadius = (1 - progress * 0.88) * 2.35 + 0.18;
+      const branchesInTier = Math.max(8, Math.floor((1 - progress * 0.65) * 34));
 
-    layers.forEach((l, i) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(l.r, l.h, 11), foliageMat);
-      cone.position.y = l.y;
-      cone.rotation.y = i * 0.4;
-      cone.castShadow = true;
-      cone.receiveShadow = true;
-      treeGroup.add(cone);
-    });
+      for (let b = 0; b < branchesInTier; b++) {
+        const angle = (b / branchesInTier) * Math.PI * 2 + t * 0.42 + (Math.random() - 0.5) * 0.18;
+        const rJitter = tierRadius * (0.78 + Math.random() * 0.32);
 
-    // Gümüş Koli Bantları
-    const tapeMat = new THREE.MeshStandardMaterial({
-      color: '#bfc5c9',
-      roughness: 0.45,
-      metalness: 0.35
-    });
-
-    const tapes = [
-      { pos: [-0.95, 2.75, 1.15], rot: [0.25, -0.5, 0.65], scale: [1.1, 0.24, 0.08] },
-      { pos: [0.75, 2.45, 1.35],  rot: [0.2, 0.4, -0.5],  scale: [1.0, 0.22, 0.08] },
-      { pos: [0.15, 3.85, 1.05],  rot: [0.15, 0.15, 0.35], scale: [0.95, 0.2, 0.08] },
-      { pos: [-0.35, 4.75, 0.72], rot: [0.2, -0.25, -0.4], scale: [0.75, 0.18, 0.08] }
-    ];
-
-    tapes.forEach(t => {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), tapeMat);
-      strip.position.set(...t.pos);
-      strip.rotation.set(...t.rot);
-      strip.scale.set(...t.scale);
-      treeGroup.add(strip);
-    });
-
-    // Süsler ve Işıklar
-    const ornamentColors = ['#ff3b7f', '#ffd23f', '#4ecdc4', '#ff595e', '#f4f1ea'];
-    const lights = [];
-
-    for (let i = 0; i < 42; i++) {
-      const t = Math.random();
-      const y = 1.4 + t * 4.4;
-      const maxR = (1 - t) * 2.15 + 0.22;
-      const angle = Math.random() * Math.PI * 2;
-      const x = Math.cos(angle) * maxR;
-      const z = Math.sin(angle) * maxR;
-
-      const isBulb = i % 2 === 0;
-      const color = ornamentColors[i % ornamentColors.length];
-
-      if (isBulb) {
-        const bulbMat = new THREE.MeshStandardMaterial({
-          color,
-          emissive: color,
-          emissiveIntensity: 1.6
+        const mat = new THREE.MeshStandardMaterial({
+          color: foliageColors[Math.floor(Math.random() * foliageColors.length)],
+          roughness: 0.85,
+          metalness: 0.05
         });
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), bulbMat);
-        bulb.position.set(x, y, z);
-        treeGroup.add(bulb);
-        lights.push({ mat: bulbMat, speed: 1.5 + Math.random() * 2.5, offset: Math.random() * 10 });
-      } else {
-        const ball = new THREE.Mesh(
-          new THREE.SphereGeometry(0.13, 16, 16),
-          new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.2 })
+
+        const branch = new THREE.Mesh(twigGeo, mat);
+        const s = (1 - progress * 0.48) * (0.8 + Math.random() * 0.45);
+        branch.scale.set(s * 1.15, s * 0.58, s * 1.25);
+
+        branch.position.set(
+          Math.cos(angle) * rJitter * 0.55,
+          y + (Math.random() - 0.5) * 0.16,
+          Math.sin(angle) * rJitter * 0.55
         );
-        ball.position.set(x, y, z);
-        treeGroup.add(ball);
+
+        branch.lookAt(
+          Math.cos(angle) * (rJitter + 2),
+          y - 0.85 + progress * 0.45,
+          Math.sin(angle) * (rJitter + 2)
+        );
+        treeGroup.add(branch);
       }
     }
 
-    // Tepedeki Ters Ev (The Neighbourhood Logosu)
-    const topper = new THREE.Group();
-    topper.position.set(0, 7.0, 0);
-    topper.rotation.z = Math.PI - 0.12; // Ters duruş
-
-    const houseBody = new THREE.Mesh(
-      new THREE.BoxGeometry(0.85, 0.72, 0.72),
-      new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.4 })
-    );
-    topper.add(houseBody);
-
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(0.75, 0.55, 4),
-      new THREE.MeshStandardMaterial({ color: '#d91620', roughness: 0.4 })
-    );
-    roof.rotation.y = Math.PI / 4;
-    roof.position.y = 0.62;
-    topper.add(roof);
-
-    // Pencereler
-    const winMat = new THREE.MeshStandardMaterial({ color: '#d91620' });
-    [-0.18, 0.18].forEach(wx => {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.75), winMat);
-      win.position.set(wx, 0.05, 0);
-      topper.add(win);
-    });
-
-    treeGroup.add(topper);
-
-    // Stilize Siyah Kediler
-    function createCat() {
-      const cat = new THREE.Group();
-      const fur = new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.65 });
-      const eyeMat = new THREE.MeshBasicMaterial({ color: '#ffd93d' });
-
-      // Gövde
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.42, 8, 12), fur);
-      cat.add(body);
-
-      // Kafa
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 14), fur);
-      head.position.set(0, 0.36, 0.08);
-      cat.add(head);
-
-      // Kulaklar
-      [-0.1, 0.1].forEach(ex => {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 4), fur);
-        ear.position.set(ex, 0.54, 0.06);
-        ear.rotation.z = ex < 0 ? 0.25 : -0.25;
-        cat.add(ear);
-      });
-
-      // Gözler
-      [-0.07, 0.07].forEach(ex => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), eyeMat);
-        eye.position.set(ex, 0.38, 0.25);
-        cat.add(eye);
-      });
-
-      // Kuyruk
-      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.48, 8), fur);
-      tail.position.set(0, -0.05, -0.25);
-      tail.rotation.x = -0.9;
-      cat.add(tail);
-
-      return cat;
+    // İnce Sarmal Işık Teli
+    const spiralPoints = [];
+    const spiralTurns = 6.5;
+    const steps = 260;
+    for (let i = 0; i <= steps; i++) {
+      const p = i / steps;
+      const angle = p * Math.PI * 2 * spiralTurns;
+      const y = 1.05 + p * 5.25;
+      const r = (1 - p * 0.88) * 2.42 + 0.12;
+      spiralPoints.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
     }
 
-    const catPlacements = [
-      { pos: [-0.9, 0.38, 1.85], rot: [0, 0.35, 0] },      // Yerde oturan
-      { pos: [1.35, 0.38, 1.2],  rot: [0, -0.6, 0] },      // Sağ alt
-      { pos: [1.45, 3.3, 0.85],  rot: [0.3, -0.9, 0.65] }, // Sağda tırmanan
-      { pos: [-1.75, 2.25, 0.9], rot: [0.2, 0.9, -0.6] },  // Solda tutunan
-      { pos: [-0.85, 5.2, 0.4],  rot: [0.15, 0.5, -0.35] } // Üstte duran
+    const wireCurve = new THREE.CatmullRomCurve3(spiralPoints);
+    const wireGeo = new THREE.TubeGeometry(wireCurve, 260, 0.012, 6, false);
+    const wireMat = new THREE.MeshBasicMaterial({ color: '#1b1111' });
+    treeGroup.add(new THREE.Mesh(wireGeo, wireMat));
+
+    // Sarmal Üzerindeki Sıcak Peri Işıkları (Fairy Lights)
+    const bulbs = [];
+    const warmPalette = ['#ffdfb0', '#ffc478', '#fff2dc', '#ff9b54'];
+    const bulbGeo = new THREE.SphereGeometry(0.042, 8, 8);
+
+    for (let i = 0; i < 115; i++) {
+      const u = i / 115;
+      const pos = wireCurve.getPoint(u);
+      const color = warmPalette[i % warmPalette.length];
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 2.2,
+        toneMapped: false
+      });
+      const bulb = new THREE.Mesh(bulbGeo, mat);
+      bulb.position.copy(pos);
+      bulb.position.y += (Math.random() - 0.5) * 0.06;
+      treeGroup.add(bulb);
+      bulbs.push({ mat, speed: 1.2 + Math.random() * 2.8, offset: Math.random() * Math.PI * 2 });
+    }
+
+    // Minimal Editorial Süsler (Metalik & Bordo)
+    const baubleGeo = new THREE.SphereGeometry(0.11, 20, 20);
+    const baubleMats = [
+      new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: 0.85, roughness: 0.18 }),
+      new THREE.MeshStandardMaterial({ color: '#b51220', metalness: 0.72, roughness: 0.22 }),
+      new THREE.MeshStandardMaterial({ color: '#e6dfd5', metalness: 0.5, roughness: 0.25 })
     ];
 
-    catPlacements.forEach(c => {
-      const cat = createCat();
-      cat.position.set(...c.pos);
-      cat.rotation.set(...c.rot);
-      treeGroup.add(cat);
+    for (let i = 0; i < 28; i++) {
+      const p = 0.08 + Math.random() * 0.78;
+      const angle = Math.random() * Math.PI * 2;
+      const y = 1.15 + p * 4.8;
+      const r = (1 - p * 0.86) * 2.28;
+      const b = new THREE.Mesh(baubleGeo, baubleMats[i % baubleMats.length]);
+      b.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+      const sc = 0.8 + Math.random() * 0.45;
+      b.scale.setScalar(sc);
+      treeGroup.add(b);
+    }
+
+    // Tepede Zarif, Hafif Parlayan Ters Ev (The Neighbourhood)
+    const topper = new THREE.Group();
+    topper.position.set(0, 6.75, 0);
+    topper.rotation.z = Math.PI - 0.08;
+
+    const houseMat = new THREE.MeshStandardMaterial({
+      color: '#f7f1e7',
+      emissive: '#ffcf96',
+      emissiveIntensity: 0.45,
+      roughness: 0.35
+    });
+    const roofMat = new THREE.MeshStandardMaterial({
+      color: '#c9121e',
+      emissive: '#7a060d',
+      emissiveIntensity: 0.35,
+      roughness: 0.4
     });
 
-    // Animasyon Döngüsü
+    topper.add(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 0.56), houseMat));
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.46, 4), roofMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 0.5;
+    topper.add(roof);
+
+    const winMat = new THREE.MeshBasicMaterial({ color: '#ffdfa8', toneMapped: false });
+    [-0.15, 0.15].forEach(wx => {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.58), winMat);
+      win.position.set(wx, 0.04, 0);
+      topper.add(win);
+    });
+    treeGroup.add(topper);
+
+    // Kar Taneleri
+    const snowCount = 550;
+    const snowGeo = new THREE.BufferGeometry();
+    const snowPos = new Float32Array(snowCount * 3);
+    const snowSpeeds = [];
+
+    for (let i = 0; i < snowCount; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 20;
+      snowPos[i * 3 + 1] = Math.random() * 14 - 1;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+      snowSpeeds.push(0.008 + Math.random() * 0.018);
+    }
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+
+    const snowMat = new THREE.PointsMaterial({
+      color: '#f5efe6',
+      size: 0.055,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const snow = new THREE.Points(snowGeo, snowMat);
+    scene.add(snow);
+
+    // Animasyon
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
 
-      treeGroup.rotation.y = Math.sin(t * 0.25) * 0.35;
-      topper.rotation.y = t * 0.6;
+      treeGroup.rotation.y = t * 0.14;
+      topper.rotation.y = -t * 0.45;
 
-      lights.forEach(l => {
-        l.mat.emissiveIntensity = 1.1 + Math.sin(t * l.speed + l.offset) * 0.8;
+      // Peri ışığı titreşimi
+      bulbs.forEach(b => {
+        b.mat.emissiveIntensity = 1.65 + Math.sin(t * b.speed + b.offset) * 0.95;
       });
 
+      // Kar yağışı
+      const posArr = snowGeo.attributes.position.array;
+      for (let i = 0; i < snowCount; i++) {
+        posArr[i * 3 + 1] -= snowSpeeds[i];
+        posArr[i * 3] += Math.sin(t * 0.5 + i) * 0.0018;
+        if (posArr[i * 3 + 1] < -0.5) {
+          posArr[i * 3 + 1] = 12;
+        }
+      }
+      snowGeo.attributes.position.needsUpdate = true;
+
       controls.update();
-      renderer.render(scene, camera);
+      composer.render();
     }
     animate();
 
@@ -296,6 +343,7 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
     });
   </script>
 </body>
