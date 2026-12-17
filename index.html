@@ -662,6 +662,21 @@
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
 
+    // === ZAMANLA BİRİKEN HAFİF KAR ÖRTÜSÜ (ZEMİN) ===
+    const snowGroundGeo = new THREE.CircleGeometry(13.5, 64);
+    const snowGroundMat = new THREE.MeshStandardMaterial({
+      color: '#e6dfd5',
+      roughness: 0.92,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const snowGround = new THREE.Mesh(snowGroundGeo, snowGroundMat);
+    snowGround.rotation.x = -Math.PI / 2;
+    snowGround.position.y = 0.015;
+    scene.add(snowGround);
+
     const trunk = new THREE.Mesh(
       new THREE.CylinderGeometry(0.24, 0.38, 1.5, 14),
       new THREE.MeshStandardMaterial({ color: '#2b1912', roughness: 0.95 })
@@ -670,6 +685,8 @@
     treeGroup.add(trunk);
 
     const foliageColors = ['#0c2e1e', '#103b26', '#0a2417', '#16472f'];
+    const snowFrostColor = new THREE.Color('#dfe6e2');
+    const branchMaterials = [];
     const twigGeo = new THREE.ConeGeometry(0.29, 1.18, 5);
     twigGeo.rotateX(Math.PI / 2);
 
@@ -684,8 +701,9 @@
         const angle = (b / branchesInTier) * Math.PI * 2 + t * 0.42 + (Math.random() - 0.5) * 0.16;
         const rJitter = tierRadius * (0.78 + Math.random() * 0.30);
 
+        const baseHex = foliageColors[Math.floor(Math.random() * foliageColors.length)];
         const mat = new THREE.MeshStandardMaterial({
-          color: foliageColors[Math.floor(Math.random() * foliageColors.length)],
+          color: baseHex,
           roughness: 0.85,
           metalness: 0.05
         });
@@ -706,6 +724,13 @@
           Math.sin(angle) * (rJitter + 2)
         );
         treeGroup.add(branch);
+
+        // Üstteki ve dışa bakan dallar zamanla daha belirgin ama hafif kar tutar
+        branchMaterials.push({
+          mat,
+          baseColor: new THREE.Color(baseHex),
+          weight: (0.45 + progress * 0.55) * (0.65 + Math.random() * 0.35)
+        });
       }
     }
 
@@ -1015,7 +1040,7 @@
       }
     });
 
-    // === 3D THE NEIGHBOURHOOD LOGO (sivri uç ağacın ucuna değecek konumda) ===
+    // === 3D THE NEIGHBOURHOOD LOGO ===
     const logoMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(1.45, 1.42, 1.38),
       toneMapped: false,
@@ -1101,6 +1126,7 @@
 
     let lightMode = 0;
     let nextModeTime = 6;
+    let lastFrostUpdate = 0;
 
     const clock = new THREE.Clock();
     function animate() {
@@ -1126,6 +1152,21 @@
         }
         b.mat.emissiveIntensity = Math.max(0.2, intensity);
       });
+
+      // Zemin kar birikmesi (aşırı olmayan, max 0.26 opaklık)
+      if (snowGroundMat.opacity < 0.26) {
+        snowGroundMat.opacity = Math.min(0.26, t * 0.0028);
+      }
+
+      // Ağaç dallarında hafif kar/kırağı birikmesi (saniyede 4 kez güncellenir, performans dostu)
+      const snowProgress = Math.min(1, t / 110);
+      if (snowProgress <= 1 && t - lastFrostUpdate > 0.25) {
+        lastFrostUpdate = t;
+        for (let i = 0; i < branchMaterials.length; i++) {
+          const bm = branchMaterials[i];
+          bm.mat.color.copy(bm.baseColor).lerp(snowFrostColor, snowProgress * 0.32 * bm.weight);
+        }
+      }
 
       const posArr = snowGeo.attributes.position.array;
       for (let i = 0; i < snowCount; i++) {
