@@ -481,7 +481,7 @@
   <div class="wish-modal" id="wishModal">
     <div class="wish-card">
       <h3>Leave a New Year Wish</h3>
-      <input type="text" id="wishName" maxlength="31" placeholder="Instagram username (e.g. @nbhdtimes)" />
+      <input type="text" id="wishName" maxlength="31" placeholder="Instagram username (must start with @)" />
       <textarea id="wishMessage" maxlength="180" placeholder="Write your wish for 2027..."></textarea>
       <div class="wish-actions">
         <button class="btn-cancel" id="cancelWishBtn">Cancel</button>
@@ -899,11 +899,13 @@
       return { ok: true };
     }
 
-    // === YENİ DİLEK İÇİN KISA SÜRELİ DALGA / IŞIK HALKASI ===
+    // === KENDİ DİLEĞİMİZİ 20 SANİYEDE BİR HATIRLATAN DALGA ===
     const clock = new THREE.Clock();
     let pulseBauble = null;
     let pulseStartTime = -1;
-    let pendingHighlightHandle = null;
+    let myBauble = null;
+    let lastRemindTime = 0;
+    let pendingHighlightHandle = localStorage.getItem('nbhd_my_wish_handle') || null;
 
     const pulseGeo = new THREE.RingGeometry(0.14, 0.19, 32);
     const pulseMat = new THREE.MeshBasicMaterial({
@@ -936,12 +938,17 @@
         b.material.emissiveIntensity = 0;
       });
 
+      const savedHandle = localStorage.getItem('nbhd_my_wish_handle');
+      myBauble = null;
+
       allWishes.forEach((w, idx) => {
         const targetBauble = baubleMeshes[idx % baubleMeshes.length];
         targetBauble.userData.wishes.push(w);
-        if (pendingHighlightHandle && w.name === pendingHighlightHandle) {
+        if ((savedHandle && w.name === savedHandle) || (pendingHighlightHandle && w.name === pendingHighlightHandle)) {
+          myBauble = targetBauble;
           pendingHighlightHandle = null;
           triggerBaublePulse(targetBauble);
+          lastRemindTime = clock.getElapsedTime();
         }
       });
     }
@@ -1027,7 +1034,13 @@
     submitWishBtn.addEventListener('click', async () => {
       if (localStorage.getItem('nbhd_wish_sent') === 'true') return;
 
-      const rawHandle = wishName.value.trim().toLowerCase().replace(/^@/, '');
+      const typedName = wishName.value.trim();
+      if (!typedName.startsWith('@')) {
+        alert('Please start your Instagram username with @ (e.g. @nbhdtimes).');
+        return;
+      }
+
+      const rawHandle = typedName.slice(1).toLowerCase();
       const message = wishMessage.value.trim().slice(0, 180);
 
       const igRegex = /^(?!.*\.\.)(?!.*\.$)[a-z0-9._]{3,30}$/;
@@ -1076,6 +1089,7 @@
 
         pendingHighlightHandle = handle;
         localStorage.setItem('nbhd_wish_sent', 'true');
+        localStorage.setItem('nbhd_my_wish_handle', handle);
         openWishBtn.textContent = '✓ Wish Sent';
         setTimeout(() => {
           openWishBtn.classList.add('hidden');
@@ -1240,6 +1254,12 @@
         }
       }
       snowGeo.attributes.position.needsUpdate = true;
+
+      // Kendi dileğimiz varsa her 20 saniyede bir dalga halkasıyla hatırlat
+      if (myBauble && !pulseBauble && t - lastRemindTime >= 20) {
+        lastRemindTime = t;
+        triggerBaublePulse(myBauble);
+      }
 
       if (pulseBauble && pulseStartTime >= 0) {
         const elapsed = t - pulseStartTime;
