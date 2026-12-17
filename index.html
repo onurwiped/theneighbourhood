@@ -83,6 +83,7 @@
       -webkit-backdrop-filter: blur(10px);
     }
 
+    /* display:none yerine opacity/pointer-events kullanarak şarkının kapanmasını engeller */
     .mini-player {
       position: fixed;
       top: 72px;
@@ -98,10 +99,17 @@
       -webkit-backdrop-filter: blur(16px);
       color: #f4efe6;
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
-      display: none;
       touch-action: auto;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px) scale(0.97);
+      transition: opacity 0.2s ease, transform 0.2s ease;
     }
-    .mini-player.open { display: block; }
+    .mini-player.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
 
     .search-row {
       display: flex;
@@ -115,7 +123,7 @@
       border-radius: 10px;
       padding: 7px 10px;
       color: #fff;
-      font-size: 16px; /* iOS Safari otomatik zoom engelleyici */
+      font-size: 16px;
       outline: none;
     }
     .search-row input::placeholder {
@@ -191,7 +199,7 @@
 
   <div class="sub">Döndürmek için sürükle • Yakınlaştır</div>
 
-  <!-- Bağımsız sabit arka plan sesi (%1) -->
+  <!-- Bağımsız arka plan sesi (%1) -->
   <div id="bg-yt-player"></div>
 
   <script src="https://www.youtube.com/iframe_api"></script>
@@ -216,7 +224,7 @@
         events: {
           onReady: (e) => {
             bgReady = true;
-            e.target.setVolume(1); // %1 kısık arka plan sesi
+            e.target.setVolume(1);
           },
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.ENDED) {
@@ -229,7 +237,7 @@
     }
 
     function ensureBgAudio() {
-      if (bgReady) {
+      if (bgReady && !bgStarted) {
         bgPlayer.setVolume(1);
         bgPlayer.playVideo();
         bgStarted = true;
@@ -240,7 +248,7 @@
       if (!bgStarted) ensureBgAudio();
     }, { once: true });
 
-    // === ÇALIŞAN YOUTUBE MINI PLAYER ===
+    // === YOUTUBE MINI PLAYER ===
     const togglePlayer = document.getElementById('togglePlayer');
     const miniPlayer = document.getElementById('miniPlayer');
     const songInput = document.getElementById('songInput');
@@ -271,10 +279,7 @@
 
     togglePlayer.addEventListener('click', (e) => {
       e.stopPropagation();
-      const willOpen = !miniPlayer.classList.contains('open');
       miniPlayer.classList.toggle('open');
-      // Mini player kapatıldığında arka plan sesini geri başlat
-      if (!willOpen) ensureBgAudio();
     });
 
     function playVideoId(id, label) {
@@ -284,7 +289,7 @@
 
     function handleSearch() {
       const raw = songInput.value.trim();
-      songInput.blur(); // Klavyeyi kapatıp ekran zoom'unu önle
+      songInput.blur();
       if (!raw) return;
 
       const ytMatch = raw.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
@@ -331,8 +336,9 @@
     scene.background = new THREE.Color('#3a060a');
     scene.fog = new THREE.FogExp2('#3a060a', 0.055);
 
+    // Kamera biraz daha yukarıdan ve dengeli açıyla bakıyor
     const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 3.6, 13.5);
+    camera.position.set(0, 6.2, 13.8);
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -358,7 +364,7 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.target.set(0, 3.0, 0);
+    controls.target.set(0, 3.3, 0);
     controls.minDistance = 6.5;
     controls.maxDistance = 20;
     controls.maxPolarAngle = Math.PI / 1.92;
@@ -434,7 +440,6 @@
       }
     }
 
-    // Dallara ve gövdeye daha yakın sarılı LED teli ve ampuller
     const spiralPoints = [];
     const spiralTurns = 6.5;
     const steps = 260;
@@ -587,8 +592,7 @@
       requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
 
-      treeGroup.rotation.y = t * 0.14;
-      topper.rotation.y = -t * 0.45;
+      // Ağaç ve logo artık sabit (otomatik dönüş yok)
 
       if (t >= nextModeTime) {
         lightMode = Math.floor(Math.random() * 4);
