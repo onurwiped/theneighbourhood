@@ -77,7 +77,7 @@
       -webkit-backdrop-filter: blur(10px);
     }
 
-    /* Mini Player Paneli */
+    /* Sade YouTube Mini Player Paneli */
     .mini-player {
       position: fixed;
       top: 72px;
@@ -126,24 +126,6 @@
       cursor: pointer;
     }
 
-    .quick-tracks {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      margin-bottom: 10px;
-    }
-    .chip {
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #f4efe6;
-      font-size: 10px;
-      padding: 4px 8px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    .chip:hover { background: rgba(255, 255, 255, 0.2); }
-
     .embed-box {
       width: 100%;
       border-radius: 12px;
@@ -152,7 +134,7 @@
     }
     .embed-box iframe {
       width: 100%;
-      height: 80px;
+      height: 152px;
       border: 0;
       display: block;
     }
@@ -163,6 +145,17 @@
       color: rgba(244, 239, 230, 0.45);
       letter-spacing: 0.04em;
       text-align: center;
+    }
+
+    /* Görünmez sabit arka plan sesi (kar / ortam sesi) */
+    #bg-yt-player {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      left: -9999px;
+      top: -9999px;
     }
   </style>
 </head>
@@ -175,29 +168,69 @@
 
   <div class="mini-player" id="miniPlayer">
     <div class="search-row">
-      <input type="text" id="songInput" placeholder="Şarkı adı veya Spotify linki..." />
+      <input type="text" id="songInput" placeholder="Şarkı adı veya YouTube linki..." />
       <button id="playBtn">Çal</button>
-    </div>
-    <div class="quick-tracks">
-      <button class="chip" data-sp="2QjOHCTQ1Jl3zawyYOpxh6">Sweater Weather</button>
-      <button class="chip" data-sp="5E30LdtzQTGqRvNd7l6kG5">Daddy Issues</button>
-      <button class="chip" data-sp="2K7xn816oNHJZ0aVqdQsha">Softcore</button>
-      <button class="chip" data-sp="2xql0pid3EUwW38AsywxhV">Reflections</button>
-      <button class="chip" data-sp="5h8zN2N5v4oP5G0c1vF9mH">The Beach</button>
     </div>
     <div class="embed-box" id="embedBox">
       <iframe
-        src="https://open.spotify.com/embed/track/2QjOHCTQ1Jl3zawyYOpxh6?utm_source=generator&theme=0"
-        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-        loading="lazy">
+        src="https://www.youtube.com/embed/GCdwKhTtNNw?playsinline=1&rel=0"
+        allow="autoplay; encrypted-media"
+        allowfullscreen>
       </iframe>
     </div>
-    <div class="hint-small">Şarkı adı yazıp Çal'a bas veya Spotify linki yapıştır</div>
+    <div class="hint-small">Şarkı adı yazıp Çal'a bas veya YouTube linki yapıştır</div>
   </div>
 
   <div class="sub">Döndürmek için sürükle • Yakınlaştır</div>
 
+  <!-- Bağımsız sabit arka plan sesi -->
+  <div id="bg-yt-player"></div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
   <script>
+    // === BAĞIMSIZ SABİT ARKA PLAN SESİ (%6) ===
+    let bgPlayer;
+    let bgReady = false;
+    let bgStarted = false;
+
+    function onYouTubeIframeAPIReady() {
+      bgPlayer = new YT.Player('bg-yt-player', {
+        height: '1',
+        width: '1',
+        videoId: '7BrIJrjxVxA',
+        playerVars: {
+          autoplay: 0,
+          loop: 1,
+          playlist: '7BrIJrjxVxA',
+          controls: 0,
+          modestbranding: 1,
+          playsinline: 1
+        },
+        events: {
+          onReady: (e) => {
+            bgReady = true;
+            e.target.setVolume(6); // Kısık ve sabit (%6)
+          },
+          onStateChange: (e) => {
+            // Bittiğinde tekrar başlat
+            if (e.data === YT.PlayerState.ENDED) {
+              bgPlayer.playVideo();
+            }
+          }
+        }
+      });
+    }
+
+    // Ekrana ilk dokunulduğunda arka plan sesini başlat (mini player'dan bağımsız)
+    window.addEventListener('pointerdown', () => {
+      if (bgReady && !bgStarted) {
+        bgPlayer.setVolume(6);
+        bgPlayer.playVideo();
+        bgStarted = true;
+      }
+    }, { once: true });
+
+    // === YOUTUBE MINI PLAYER ===
     const togglePlayer = document.getElementById('togglePlayer');
     const miniPlayer = document.getElementById('miniPlayer');
     const songInput = document.getElementById('songInput');
@@ -209,41 +242,20 @@
       miniPlayer.classList.toggle('open');
     });
 
-    function loadSpotifyTrack(trackId) {
-      embedBox.innerHTML = `<iframe src="https://open.spotify.com/embed/track/${trackId}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
-    }
-
-    function loadYouTubeSearch(query) {
-      const q = encodeURIComponent(`The Neighbourhood ${query}`);
-      embedBox.innerHTML = `<iframe style="height:152px" src="https://www.youtube.com/embed?listType=search&list=${q}&autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
-    }
-
-    document.querySelectorAll('.chip').forEach(btn => {
-      btn.addEventListener('click', () => {
-        loadSpotifyTrack(btn.dataset.sp);
-      });
-    });
-
     function handleSearch() {
       const val = songInput.value.trim();
       if (!val) return;
 
-      // Spotify track linki yapıştırıldıysa doğrudan Spotify'dan çal
-      const spMatch = val.match(/spotify\.com\/(?:intl-[a-z]+\/)?track\/([a-zA-Z0-9]+)/);
-      if (spMatch) {
-        loadSpotifyTrack(spMatch[1]);
-        return;
-      }
-
       // YouTube linki yapıştırıldıysa doğrudan çal
-      const ytMatch = val.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      const ytMatch = val.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
       if (ytMatch) {
-        embedBox.innerHTML = `<iframe style="height:152px" src="https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+        embedBox.innerHTML = `<iframe src="https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
         return;
       }
 
       // Şarkı adı yazıldıysa YouTube aramasından çal
-      loadYouTubeSearch(val);
+      const q = encodeURIComponent(`The Neighbourhood ${val}`);
+      embedBox.innerHTML = `<iframe src="https://www.youtube.com/embed?listType=search&list=${q}&autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
     }
 
     playBtn.addEventListener('click', handleSearch);
@@ -431,7 +443,7 @@
       treeGroup.add(b);
     }
 
-    // === BIREBIR THE NEIGHBOURHOOD VEKTÖR 3D LOGO (ExtrudeGeometry) ===
+    // === BOŞLUKSUZ, TEK PARÇA 3D THE NEIGHBOURHOOD LOGO ===
     const logoMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       emissive: '#ffffff',
@@ -454,36 +466,36 @@
 
     const extSettings = { depth: 0.08, bevelEnabled: false };
 
-    // Üst dış gövde
+    // Üst dış gövde (alt çizgisi çatıya sıfır oturur: y = 0.04)
     topper.add(createRectMesh(-0.52, 0.66, 0.52, 0.72));
-    topper.add(createRectMesh(-0.52, 0.06, 0.52, 0.12));
-    topper.add(createRectMesh(-0.52, 0.06, -0.46, 0.72));
-    topper.add(createRectMesh(0.46, 0.06, 0.52, 0.72));
+    topper.add(createRectMesh(-0.52, 0.04, 0.52, 0.10));
+    topper.add(createRectMesh(-0.52, 0.04, -0.46, 0.72));
+    topper.add(createRectMesh(0.46, 0.04, 0.52, 0.72));
 
     // Sol kapı
-    topper.add(createRectMesh(-0.36, 0.20, -0.30, 0.72));
-    topper.add(createRectMesh(-0.10, 0.20, -0.04, 0.72));
-    topper.add(createRectMesh(-0.36, 0.20, -0.04, 0.26));
+    topper.add(createRectMesh(-0.36, 0.18, -0.30, 0.72));
+    topper.add(createRectMesh(-0.10, 0.18, -0.04, 0.72));
+    topper.add(createRectMesh(-0.36, 0.18, -0.04, 0.24));
 
     // Sağ 4 bölmeli pencere
     topper.add(createRectMesh(0.08, 0.46, 0.40, 0.52));
-    topper.add(createRectMesh(0.08, 0.22, 0.40, 0.28));
-    topper.add(createRectMesh(0.08, 0.22, 0.14, 0.52));
-    topper.add(createRectMesh(0.34, 0.22, 0.40, 0.52));
-    topper.add(createRectMesh(0.22, 0.22, 0.26, 0.52));
-    topper.add(createRectMesh(0.08, 0.35, 0.40, 0.39));
+    topper.add(createRectMesh(0.08, 0.20, 0.40, 0.26));
+    topper.add(createRectMesh(0.08, 0.20, 0.14, 0.52));
+    topper.add(createRectMesh(0.34, 0.20, 0.40, 0.52));
+    topper.add(createRectMesh(0.22, 0.20, 0.26, 0.52));
+    topper.add(createRectMesh(0.08, 0.34, 0.40, 0.38));
 
-    // Alt ters üçgen çatı (ExtrudeGeometry ile pürüzsüz tek parça)
+    // Alt ters üçgen çatı (üst kenarı gövdeyle birleşik: y = 0.05)
     const roofShape = new THREE.Shape();
-    roofShape.moveTo(-0.76, -0.02);
-    roofShape.lineTo(0.76, -0.02);
-    roofShape.lineTo(0.0, -0.76);
+    roofShape.moveTo(-0.76, 0.05);
+    roofShape.lineTo(0.76, 0.05);
+    roofShape.lineTo(0.0, -0.69);
     roofShape.closePath();
 
     const roofHole = new THREE.Path();
-    roofHole.moveTo(-0.62, -0.08);
-    roofHole.lineTo(0.62, -0.08);
-    roofHole.lineTo(0.0, -0.68);
+    roofHole.moveTo(-0.62, -0.01);
+    roofHole.lineTo(0.62, -0.01);
+    roofHole.lineTo(0.0, -0.61);
     roofHole.closePath();
     roofShape.holes.push(roofHole);
 
@@ -491,10 +503,10 @@
     roofGeo.translate(0, 0, -0.04);
     topper.add(new THREE.Mesh(roofGeo, logoMat));
 
-    // Sağ baca
-    topper.add(createRectMesh(0.41, -0.66, 0.47, -0.32));
-    topper.add(createRectMesh(0.24, -0.66, 0.30, -0.49));
-    topper.add(createRectMesh(0.24, -0.66, 0.47, -0.60));
+    // Sağ baca (çatıya sıfır oturur)
+    topper.add(createRectMesh(0.41, -0.60, 0.47, -0.25));
+    topper.add(createRectMesh(0.24, -0.60, 0.30, -0.42));
+    topper.add(createRectMesh(0.24, -0.60, 0.47, -0.54));
 
     topper.scale.setScalar(0.66);
     treeGroup.add(topper);
