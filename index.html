@@ -283,7 +283,7 @@
       z-index: 40;
       width: min(320px, calc(100vw - 40px));
       background: rgba(22, 4, 6, 0.9);
-      border: 1px solid rgba(255, 217, 160, 0.38);
+      border: 1px solid rgba(255, 217, 160, 0.35);
       border-radius: 14px;
       padding: 13px 15px;
       color: #f4efe6;
@@ -307,14 +307,36 @@
     .wish-popup-name {
       font-size: 11px;
       letter-spacing: 0.12em;
-      text-transform: uppercase;
+      text-transform: lowercase;
       color: #ffd9a0;
       margin-bottom: 5px;
+      display: inline-block;
+      text-decoration: none;
     }
+    .wish-popup-name:hover { text-decoration: underline; }
     .wish-popup-msg {
       font-size: 14px;
       line-height: 1.45;
       word-break: break-word;
+    }
+    .wish-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(244, 239, 230, 0.12);
+      font-size: 10px;
+      color: rgba(244, 239, 230, 0.55);
+    }
+    .wish-nav button {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(244, 239, 230, 0.2);
+      color: #f4efe6;
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11px;
+      cursor: pointer;
     }
 
     #bg-yt-player {
@@ -358,7 +380,7 @@
   <div class="wish-modal" id="wishModal">
     <div class="wish-card">
       <h3>Leave a New Year Wish</h3>
-      <input type="text" id="wishName" maxlength="28" placeholder="Your name or @handle" />
+      <input type="text" id="wishName" maxlength="31" placeholder="Instagram username (e.g. @nbhdtimes)" />
       <textarea id="wishMessage" maxlength="180" placeholder="Write your wish for 2027..."></textarea>
       <div class="wish-actions">
         <button class="btn-cancel" id="cancelWishBtn">Cancel</button>
@@ -369,8 +391,13 @@
 
   <div class="wish-popup" id="wishPopup">
     <button class="wish-popup-close" id="closeWishPopup">&times;</button>
-    <div class="wish-popup-name" id="popupName"></div>
+    <a class="wish-popup-name" id="popupName" href="#" target="_blank" rel="noopener noreferrer"></a>
     <div class="wish-popup-msg" id="popupMsg"></div>
+    <div class="wish-nav" id="wishNav" style="display:none;">
+      <button id="prevWishBtn">‹ Prev</button>
+      <span id="wishCounter">1 / 1</span>
+      <button id="nextWishBtn">Next ›</button>
+    </div>
   </div>
 
   <div class="sub" id="hintText">Drag to rotate • Pinch to zoom</div>
@@ -515,6 +542,8 @@
       collection,
       addDoc,
       onSnapshot,
+      getDocs,
+      where,
       serverTimestamp,
       query,
       orderBy,
@@ -695,66 +724,113 @@
       });
     }
 
+    // === MEVCUT SÜSLER (BAUBLES) — DİLEKLER BU SÜSLERE YERLEŞİR ===
     const baubleGeo = new THREE.SphereGeometry(0.105, 20, 20);
-    const baubleMats = [
-      new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: 0.85, roughness: 0.18 }),
-      new THREE.MeshStandardMaterial({ color: '#b51220', metalness: 0.72, roughness: 0.22 }),
-      new THREE.MeshStandardMaterial({ color: '#e6dfd5', metalness: 0.5, roughness: 0.25 })
+    const baseBaublePalette = [
+      { color: '#d4af37', metalness: 0.85, roughness: 0.18 },
+      { color: '#b51220', metalness: 0.72, roughness: 0.22 },
+      { color: '#e6dfd5', metalness: 0.5, roughness: 0.25 }
     ];
 
+    const baubleMeshes = [];
     for (let i = 0; i < 28; i++) {
       const p = 0.08 + Math.random() * 0.78;
       const angle = Math.random() * Math.PI * 2;
       const y = 1.15 + p * 4.6;
       const r = (1 - p * 0.86) * 1.85;
-      const b = new THREE.Mesh(baubleGeo, baubleMats[i % baubleMats.length]);
+      const pal = baseBaublePalette[i % baseBaublePalette.length];
+      const mat = new THREE.MeshStandardMaterial({
+        color: pal.color,
+        metalness: pal.metalness,
+        roughness: pal.roughness,
+        emissive: '#000000',
+        emissiveIntensity: 0
+      });
+      const b = new THREE.Mesh(baubleGeo, mat);
       b.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
       const sc = 0.8 + Math.random() * 0.45;
       b.scale.setScalar(sc);
+      b.userData = { index: i, wishes: [], baseColor: pal.color };
       treeGroup.add(b);
+      baubleMeshes.push(b);
     }
 
-    // === WISH ORNAMENTS (FIREBASE) ===
-    const wishMeshes = [];
-    const wishGeo = new THREE.OctahedronGeometry(0.11, 1);
-    const wishMat = new THREE.MeshStandardMaterial({
-      color: '#ffe5a3',
-      emissive: '#ffbe5c',
-      emissiveIntensity: 1.35,
-      metalness: 0.4,
-      roughness: 0.2,
-      toneMapped: false
-    });
+    // === KISA & KÜFÜRLÜ DİLEK FİLTRESİ ===
+    const badWords = [
+      'amk', 'aq', 'oc', 'oç', 'sg', 'mk', 'sik', 'yarrak', 'yarak', 'orospu',
+      'pic', 'piç', 'göt', 'got', 'meme', 'amcık', 'amcik', 'ibne', 'kahpe',
+      'pezevenk', 'bok', 'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dick',
+      'pussy', 'cunt', 'motherfucker', 'nigger', 'nigga', 'faggot', 'whore', 'slut'
+    ];
 
-    function addWishOrb(docId, data) {
-      if (wishMeshes.some(m => m.userData.id === docId)) return;
-      const p = typeof data.p === 'number' ? data.p : (0.1 + Math.random() * 0.76);
-      const angle = typeof data.angle === 'number' ? data.angle : (Math.random() * Math.PI * 2);
-      const y = 1.15 + p * 4.6;
-      const r = (1 - p * 0.86) * 1.98;
-      const orb = new THREE.Mesh(wishGeo, wishMat);
-      orb.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
-      orb.userData = {
-        id: docId,
-        name: data.name || 'Anonymous',
-        message: data.message || ''
-      };
-      treeGroup.add(orb);
-      wishMeshes.push(orb);
+    function isWishClean(text) {
+      const cleaned = text.trim();
+      const words = cleaned.split(/\s+/).filter(Boolean);
+      if (words.length < 3 || cleaned.length < 10) {
+        return { ok: false, reason: 'Please write at least 3 words for your wish.' };
+      }
+      const normalized = cleaned
+        .toLowerCase()
+        .replace(/ı/g, 'i')
+        .replace(/ğ/g, 'g')
+        .replace(/ü/g, 'u')
+        .replace(/ş/g, 's')
+        .replace(/ö/g, 'o')
+        .replace(/ç/g, 'c')
+        .replace(/[^a-z0-9\s]/g, ' ');
+
+      const tokens = normalized.split(/\s+/).filter(Boolean);
+      const hasBadWord = badWords.some(w => {
+        const nw = w
+          .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+          .replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c');
+        return tokens.includes(nw);
+      });
+
+      if (hasBadWord) {
+        return { ok: false, reason: 'Please keep your wish clean and respectful.' };
+      }
+      return { ok: true };
     }
 
-    const qWishes = query(wishesCol, orderBy('createdAt', 'desc'), limit(120));
+    // === FIREBASE DİLEKLERİ MEVCUT SÜSLERE DAĞIT ===
+    const allWishes = [];
+
+    function assignWishesToBaubles() {
+      baubleMeshes.forEach(b => {
+        b.userData.wishes = [];
+        b.material.emissive.set('#000000');
+        b.material.emissiveIntensity = 0;
+      });
+
+      allWishes.forEach((w, idx) => {
+        const targetBauble = baubleMeshes[idx % baubleMeshes.length];
+        targetBauble.userData.wishes.push(w);
+        // Sadece çok zarif, hafif bir parıltı (ağacın estetiğini bozmaz)
+        targetBauble.material.emissive.set('#ffcf86');
+        targetBauble.material.emissiveIntensity = 0.28;
+      });
+    }
+
+    const qWishes = query(wishesCol, orderBy('createdAt', 'desc'), limit(200));
     onSnapshot(qWishes, (snapshot) => {
-      snapshot.docChanges().forEach((change) => {
-        if (change.type === 'added') {
-          addWishOrb(change.doc.id, change.doc.data());
+      allWishes.length = 0;
+      snapshot.forEach((doc) => {
+        const d = doc.data();
+        if (isWishClean(d.message || '').ok) {
+          allWishes.push({
+            id: doc.id,
+            name: d.name || '@anonymous',
+            message: d.message || ''
+          });
         }
       });
+      assignWishesToBaubles();
     }, (err) => {
       console.error('Firestore listener error:', err);
     });
 
-    // === WISH UI & RAYCASTER ===
+    // === WISH UI, IP/HANDLE LIMIT & RAYCASTER ===
     const openWishBtn = document.getElementById('openWishBtn');
     const wishModal = document.getElementById('wishModal');
     const cancelWishBtn = document.getElementById('cancelWishBtn');
@@ -765,29 +841,113 @@
     const closeWishPopup = document.getElementById('closeWishPopup');
     const popupName = document.getElementById('popupName');
     const popupMsg = document.getElementById('popupMsg');
+    const wishNav = document.getElementById('wishNav');
+    const prevWishBtn = document.getElementById('prevWishBtn');
+    const nextWishBtn = document.getElementById('nextWishBtn');
+    const wishCounter = document.getElementById('wishCounter');
+
+    let currentList = [];
+    let currentIdx = 0;
+
+    function renderWishPopup() {
+      if (!currentList.length) return;
+      const d = currentList[currentIdx];
+      const cleanUser = d.name.replace(/^@/, '');
+      popupName.textContent = d.name;
+      popupName.href = `https://instagram.com/${encodeURIComponent(cleanUser)}`;
+      popupMsg.textContent = d.message;
+
+      if (currentList.length > 1) {
+        wishNav.style.display = 'flex';
+        wishCounter.textContent = `${currentIdx + 1} / ${currentList.length}`;
+      } else {
+        wishNav.style.display = 'none';
+      }
+      wishPopup.classList.add('open');
+    }
+
+    prevWishBtn.addEventListener('click', () => {
+      if (!currentList.length) return;
+      currentIdx = (currentIdx - 1 + currentList.length) % currentList.length;
+      renderWishPopup();
+    });
+
+    nextWishBtn.addEventListener('click', () => {
+      if (!currentList.length) return;
+      currentIdx = (currentIdx + 1) % currentList.length;
+      renderWishPopup();
+    });
+
+    if (localStorage.getItem('nbhd_wish_sent') === 'true') {
+      openWishBtn.textContent = '✓ Wish Sent';
+    }
 
     openWishBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (localStorage.getItem('nbhd_wish_sent') === 'true') {
+        alert('You have already hung a wish on this tree.');
+        return;
+      }
       wishModal.classList.add('open');
     });
     cancelWishBtn.addEventListener('click', () => wishModal.classList.remove('open'));
     closeWishPopup.addEventListener('click', () => wishPopup.classList.remove('open'));
 
     submitWishBtn.addEventListener('click', async () => {
-      const name = (wishName.value.trim() || 'Anonymous').slice(0, 28);
-      const message = wishMessage.value.trim().slice(0, 180);
-      if (!message) return;
+      if (localStorage.getItem('nbhd_wish_sent') === 'true') {
+        alert('You have already hung a wish on this tree.');
+        return;
+      }
 
+      const rawHandle = wishName.value.trim().toLowerCase().replace(/^@/, '');
+      const message = wishMessage.value.trim().slice(0, 180);
+
+      const igRegex = /^(?!.*\.\.)(?!.*\.$)[a-z0-9._]{3,30}$/;
+      if (!igRegex.test(rawHandle)) {
+        alert('Please enter a valid Instagram username (e.g. @nbhdtimes).');
+        return;
+      }
+
+      const check = isWishClean(message);
+      if (!check.ok) {
+        alert(check.reason);
+        return;
+      }
+
+      const handle = '@' + rawHandle;
       submitWishBtn.disabled = true;
-      submitWishBtn.textContent = 'Hanging...';
+      submitWishBtn.textContent = 'Checking...';
+
       try {
+        let userIp = 'unknown';
+        try {
+          const ipRes = await fetch('https://api.ipify.org?format=json');
+          const ipData = await ipRes.json();
+          userIp = ipData.ip || 'unknown';
+        } catch (_) {}
+
+        const nameSnap = await getDocs(query(wishesCol, where('name', '==', handle)));
+        if (!nameSnap.empty) {
+          alert('This Instagram username has already left a wish.');
+          return;
+        }
+        if (userIp !== 'unknown') {
+          const ipSnap = await getDocs(query(wishesCol, where('ip', '==', userIp)));
+          if (!ipSnap.empty) {
+            alert('Only one wish is allowed per device/IP.');
+            return;
+          }
+        }
+
         await addDoc(wishesCol, {
-          name,
+          name: handle,
           message,
-          p: 0.1 + Math.random() * 0.76,
-          angle: Math.random() * Math.PI * 2,
+          ip: userIp,
           createdAt: serverTimestamp()
         });
+
+        localStorage.setItem('nbhd_wish_sent', 'true');
+        openWishBtn.textContent = '✓ Wish Sent';
         wishName.value = '';
         wishMessage.value = '';
         wishModal.classList.remove('open');
@@ -818,12 +978,14 @@
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
 
-      const hits = raycaster.intersectObjects(wishMeshes, false);
+      const hits = raycaster.intersectObjects(baubleMeshes, false);
       if (hits.length > 0) {
-        const d = hits[0].object.userData;
-        popupName.textContent = d.name;
-        popupMsg.textContent = d.message;
-        wishPopup.classList.add('open');
+        const list = hits[0].object.userData.wishes;
+        if (list && list.length > 0) {
+          currentList = list;
+          currentIdx = 0;
+          renderWishPopup();
+        }
       }
     });
 
@@ -937,10 +1099,6 @@
           intensity = 1.45 + Math.sin(t * b.speed + b.offset) * 1.15;
         }
         b.mat.emissiveIntensity = Math.max(0.2, intensity);
-      });
-
-      wishMeshes.forEach((m, i) => {
-        m.rotation.y = t * 0.8 + i;
       });
 
       const posArr = snowGeo.attributes.position.array;
