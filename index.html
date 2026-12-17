@@ -2,216 +2,447 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>The Neighbourhood — 3D ASCII</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Neighbourhood — Editorial 3D Tree</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      background: #050505;
       overflow: hidden;
-      font-family: 'Courier New', monospace;
-      touch-action: none;
+      background-color: #160406;
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     }
     canvas { display: block; }
+
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0.08;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9;
+      background: radial-gradient(circle at 50% 45%, rgba(168,16,24,0) 35%, rgba(10,1,2,0.72) 100%);
+    }
+
+    .brand {
+      position: fixed;
+      top: 32px;
+      left: 32px;
+      z-index: 11;
+      color: #f4efe6;
+      letter-spacing: 0.22em;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+      pointer-events: none;
+      text-transform: uppercase;
+      opacity: 0.9;
+    }
+
+    .sub {
+      position: fixed;
+      bottom: 26px;
+      width: 100%;
+      z-index: 11;
+      text-align: center;
+      color: rgba(244, 239, 230, 0.45);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    /* Ses kontrol butonu */
+    .audio-btn {
+      position: fixed;
+      top: 32px;
+      right: 32px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(244, 239, 230, 0.25);
+      color: #f4efe6;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: background 0.2s ease;
+    }
+    .audio-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+    /* Görünmez YouTube oynatıcı */
+    #yt-player {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      left: -9999px;
+      top: -9999px;
+    }
   </style>
 </head>
 <body>
-  <canvas id="c"></canvas>
+  <div class="grain"></div>
+  <div class="vignette"></div>
+  <div class="brand">THE<br>NEIGHBOURHOOD<br><span style="opacity:.45;font-size:10px;letter-spacing:0.28em">@NBHDTIMES</span></div>
+  <button class="audio-btn" id="audioBtn">♫ Ses Aç</button>
+  <div class="sub">Döndürmek için sürükle • Yakınlaştır</div>
 
+  <div id="yt-player"></div>
+
+  <!-- YouTube IFrame API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    const canvas = document.getElementById('c');
-    const ctx = canvas.getContext('2d');
+    let player;
+    let isPlaying = false;
+    let playerReady = false;
+    const audioBtn = document.getElementById('audioBtn');
 
-    let width, height;
-    function resize() {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    // Kullanılacak karakterler (görseldeki gibi)
-    const chars = ['0', '1', '4', '0', '1', ':', '-', '.', '8'];
-    const points = [];
-
-    // 1. Gövde noktaları
-    for (let i = 0; i < 160; i++) {
-      const y = 130 + Math.random() * 65;
-      const angle = Math.random() * Math.PI * 2;
-      const r = 10 + Math.random() * 14;
-      points.push({
-        x: Math.cos(angle) * r,
-        y,
-        z: Math.sin(angle) * r,
-        type: 'trunk',
-        char: chars[Math.floor(Math.random() * chars.length)]
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player('yt-player', {
+        height: '1',
+        width: '1',
+        videoId: '7BrIJrjxVxA',
+        playerVars: {
+          autoplay: 0,
+          loop: 1,
+          playlist: '7BrIJrjxVxA',
+          controls: 0,
+          modestbranding: 1,
+          playsinline: 1
+        },
+        events: {
+          onReady: (e) => {
+            playerReady = true;
+            e.target.setVolume(20); // Kısık ses (%20)
+          }
+        }
       });
     }
 
-    // 2. Ağaç katmanları (3D koni + dal dalgalanmaları)
-    const tiers = 7;
-    for (let i = 0; i < 2400; i++) {
-      const p = Math.random(); // 0 = tepe, 1 = alt
-      const y = -150 + p * 285;
-      const tierWave = Math.sin(p * Math.PI * tiers) * 14;
-      const maxR = (p * 138) + 8 + tierWave;
-      const r = maxR * (0.65 + Math.random() * 0.35);
-      const angle = Math.random() * Math.PI * 2;
+    function toggleAudio(forcePlay = false) {
+      if (!playerReady) return;
+      if (forcePlay && isPlaying) return;
 
-      points.push({
-        x: Math.cos(angle) * r,
-        y,
-        z: Math.sin(angle) * r,
-        type: 'tree',
-        char: chars[Math.floor(Math.random() * chars.length)],
-        blink: Math.random() * Math.PI * 2
-      });
-    }
-
-    // 3. Sarmal Işıklar (kırmızı / sıcak parıltı)
-    for (let i = 0; i < 420; i++) {
-      const p = i / 420;
-      const y = -140 + p * 265;
-      const r = p * 142 + 10;
-      const angle = p * Math.PI * 2 * 6;
-      points.push({
-        x: Math.cos(angle) * r,
-        y,
-        z: Math.sin(angle) * r,
-        type: 'light',
-        char: Math.random() > 0.4 ? '0' : '4',
-        blink: Math.random() * 10
-      });
-    }
-
-    // 4. Tepede Ters Ev (The Neighbourhood)
-    for (let i = 0; i < 260; i++) {
-      const isRoof = i < 110;
-      let hx, hy, hz;
-      if (isRoof) {
-        const t = Math.random();
-        const side = (Math.random() - 0.5) * 44 * (1 - t);
-        hy = -165 - t * 24;
-        hx = side;
-        hz = (Math.random() - 0.5) * 32 * (1 - t);
+      if (!isPlaying) {
+        player.setVolume(20);
+        player.playVideo();
+        isPlaying = true;
+        audioBtn.textContent = '♫ Ses Kapat';
       } else {
-        hx = (Math.random() - 0.5) * 32;
-        hy = -188 - Math.random() * 26;
-        hz = (Math.random() - 0.5) * 28;
+        player.pauseVideo();
+        isPlaying = false;
+        audioBtn.textContent = '♫ Ses Aç';
       }
-      points.push({
-        x: hx,
-        y: hy,
-        z: hz,
-        type: isRoof ? 'roof' : 'house',
-        char: isRoof ? '1' : '0',
-        blink: Math.random() * 6
-      });
     }
 
-    // Döndürme / Dokunmatik Kontrol
-    let rotY = 0;
-    let rotX = 0.08;
-    let dragging = false;
-    let lastX = 0, lastY = 0;
-
-    window.addEventListener('pointerdown', e => {
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
+    audioBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleAudio();
     });
-    window.addEventListener('pointermove', e => {
-      if (!dragging) return;
-      rotY += (e.clientX - lastX) * 0.008;
-      rotX += (e.clientY - lastY) * 0.005;
-      rotX = Math.max(-0.5, Math.min(0.6, rotX));
-      lastX = e.clientX;
-      lastY = e.clientY;
-    });
-    window.addEventListener('pointerup', () => dragging = false);
 
-    // Çizim Döngüsü
-    let t = 0;
-    function render() {
-      ctx.fillStyle = '#050505';
-      ctx.fillRect(0, 0, width, height);
+    // Kullanıcı ekrana ilk dokunduğunda sesi başlat
+    window.addEventListener('pointerdown', () => {
+      if (!isPlaying) toggleAudio(true);
+    }, { once: true });
+  </script>
 
-      if (!dragging) rotY += 0.007;
-      t += 0.04;
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
 
-      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-      const fov = Math.min(width, height) * 0.85;
-      const cx = width / 2;
-      const cy = height / 2 + 18;
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
-      // 3D -> 2D Projeksiyon
-      const projected = [];
-      for (let i = 0; i < points.length; i++) {
-        const p = points[i];
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#3a060a');
+    scene.fog = new THREE.FogExp2('#3a060a', 0.055);
 
-        // Y ekseninde döndür
-        let x = p.x * cosY - p.z * sinY;
-        let z = p.x * sinY + p.z * cosY;
-        let y = p.y;
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 3.6, 13.5);
 
-        // X ekseninde döndür
-        const y2 = y * cosX - z * sinX;
-        const z2 = y * sinX + z * cosX;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    document.body.appendChild(renderer.domElement);
 
-        const scale = fov / (fov + z2 + 320);
-        projected.push({
-          px: cx + x * scale,
-          py: cy + y2 * scale,
-          z: z2,
-          scale,
-          p
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.55,
+      0.75,
+      0.42
+    );
+    composer.addPass(bloomPass);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 3.0, 0);
+    controls.minDistance = 6.5;
+    controls.maxDistance = 20;
+    controls.maxPolarAngle = Math.PI / 1.92;
+
+    scene.add(new THREE.AmbientLight('#ffd9d9', 0.35));
+
+    const keyLight = new THREE.SpotLight('#ffe9cc', 65, 30, Math.PI / 4.5, 0.65);
+    keyLight.position.set(5, 11, 7);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#ff2e3b', 1.4);
+    rimLight.position.set(-7, 4, -6);
+    scene.add(rimLight);
+
+    const bottomGlow = new THREE.PointLight('#ffaa55', 6, 10);
+    bottomGlow.position.set(0, 0.8, 1.5);
+    scene.add(bottomGlow);
+
+    const treeGroup = new THREE.Group();
+    scene.add(treeGroup);
+
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(14, 64),
+      new THREE.MeshStandardMaterial({ color: '#240306', roughness: 0.88, metalness: 0.1 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.38, 1.5, 14),
+      new THREE.MeshStandardMaterial({ color: '#2b1912', roughness: 0.95 })
+    );
+    trunk.position.y = 0.75;
+    treeGroup.add(trunk);
+
+    const foliageColors = ['#0c2e1e', '#103b26', '#0a2417', '#16472f'];
+    const twigGeo = new THREE.ConeGeometry(0.28, 1.15, 5);
+    twigGeo.rotateX(Math.PI / 2);
+
+    const tierCount = 13;
+    for (let t = 0; t < tierCount; t++) {
+      const progress = t / (tierCount - 1);
+      const y = 1.15 + progress * 4.95;
+      const tierRadius = (1 - progress * 0.88) * 2.35 + 0.18;
+      const branchesInTier = Math.max(8, Math.floor((1 - progress * 0.65) * 34));
+
+      for (let b = 0; b < branchesInTier; b++) {
+        const angle = (b / branchesInTier) * Math.PI * 2 + t * 0.42 + (Math.random() - 0.5) * 0.18;
+        const rJitter = tierRadius * (0.78 + Math.random() * 0.32);
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: foliageColors[Math.floor(Math.random() * foliageColors.length)],
+          roughness: 0.85,
+          metalness: 0.05
         });
+
+        const branch = new THREE.Mesh(twigGeo, mat);
+        const s = (1 - progress * 0.48) * (0.8 + Math.random() * 0.45);
+        branch.scale.set(s * 1.15, s * 0.58, s * 1.25);
+
+        branch.position.set(
+          Math.cos(angle) * rJitter * 0.55,
+          y + (Math.random() - 0.5) * 0.16,
+          Math.sin(angle) * rJitter * 0.55
+        );
+
+        branch.lookAt(
+          Math.cos(angle) * (rJitter + 2),
+          y - 0.85 + progress * 0.45,
+          Math.sin(angle) * (rJitter + 2)
+        );
+        treeGroup.add(branch);
       }
-
-      // Derinliğe göre sırala (arkadaki önce çizilir)
-      projected.sort((a, b) => b.z - a.z);
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      for (let i = 0; i < projected.length; i++) {
-        const item = projected[i];
-        const { px, py, z, scale, p } = item;
-
-        // Derinliğe göre parlaklık (öndeki parlak, arkadaki sönük)
-        const depth = Math.max(0.12, Math.min(1, 1 - (z + 160) / 340));
-        const fontSize = Math.max(6, Math.floor(scale * 11));
-        ctx.font = `${fontSize}px "Courier New", monospace`;
-
-        // Rastgele karakter değişimi (canlılık için)
-        if (Math.random() < 0.004) {
-          p.char = chars[Math.floor(Math.random() * chars.length)];
-        }
-
-        if (p.type === 'light') {
-          const pulse = 0.55 + Math.sin(t * 2 + p.blink) * 0.45;
-          ctx.fillStyle = `rgba(255, ${Math.floor(70 + pulse * 80)}, ${Math.floor(80 + pulse * 60)}, ${depth * pulse})`;
-        } else if (p.type === 'roof') {
-          ctx.fillStyle = `rgba(220, 40, 50, ${depth * 0.95})`;
-        } else if (p.type === 'house') {
-          ctx.fillStyle = `rgba(245, 240, 235, ${depth * 0.9})`;
-        } else if (p.type === 'trunk') {
-          ctx.fillStyle = `rgba(140, 125, 115, ${depth * 0.55})`;
-        } else {
-          // Ağaç: koyu gri/pembe-kırmızı gölgeli monokrom ton
-          const r = Math.floor(175 * depth + 20);
-          const g = Math.floor(145 * depth + 15);
-          const b = Math.floor(150 * depth + 15);
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${depth * 0.78})`;
-        }
-
-        ctx.fillText(p.char, px, py);
-      }
-
-      requestAnimationFrame(render);
     }
-    render();
+
+    const spiralPoints = [];
+    const spiralTurns = 6.5;
+    const steps = 260;
+    for (let i = 0; i <= steps; i++) {
+      const p = i / steps;
+      const angle = p * Math.PI * 2 * spiralTurns;
+      const y = 1.05 + p * 5.25;
+      const r = (1 - p * 0.88) * 2.42 + 0.12;
+      spiralPoints.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
+    }
+
+    const wireCurve = new THREE.CatmullRomCurve3(spiralPoints);
+    const wireGeo = new THREE.TubeGeometry(wireCurve, 260, 0.012, 6, false);
+    const wireMat = new THREE.MeshBasicMaterial({ color: '#1b1111' });
+    treeGroup.add(new THREE.Mesh(wireGeo, wireMat));
+
+    const bulbs = [];
+    const warmPalette = ['#ffdfb0', '#ffc478', '#fff2dc', '#ff9b54'];
+    const bulbGeo = new THREE.SphereGeometry(0.042, 8, 8);
+
+    for (let i = 0; i < 115; i++) {
+      const u = i / 115;
+      const pos = wireCurve.getPoint(u);
+      const color = warmPalette[i % warmPalette.length];
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 2.2,
+        toneMapped: false
+      });
+      const bulb = new THREE.Mesh(bulbGeo, mat);
+      bulb.position.copy(pos);
+      bulb.position.y += (Math.random() - 0.5) * 0.06;
+      treeGroup.add(bulb);
+      bulbs.push({ mat, speed: 1.2 + Math.random() * 2.8, offset: Math.random() * Math.PI * 2 });
+    }
+
+    const baubleGeo = new THREE.SphereGeometry(0.11, 20, 20);
+    const baubleMats = [
+      new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: 0.85, roughness: 0.18 }),
+      new THREE.MeshStandardMaterial({ color: '#b51220', metalness: 0.72, roughness: 0.22 }),
+      new THREE.MeshStandardMaterial({ color: '#e6dfd5', metalness: 0.5, roughness: 0.25 })
+    ];
+
+    for (let i = 0; i < 28; i++) {
+      const p = 0.08 + Math.random() * 0.78;
+      const angle = Math.random() * Math.PI * 2;
+      const y = 1.15 + p * 4.8;
+      const r = (1 - p * 0.86) * 2.28;
+      const b = new THREE.Mesh(baubleGeo, baubleMats[i % baubleMats.length]);
+      b.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+      const sc = 0.8 + Math.random() * 0.45;
+      b.scale.setScalar(sc);
+      treeGroup.add(b);
+    }
+
+    // === BIREBIR THE NEIGHBOURHOOD 3D LOGO ===
+    const topper = new THREE.Group();
+    topper.position.set(0, 7.05, 0);
+
+    const logoMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      emissive: '#f5efe6',
+      emissiveIntensity: 1.35,
+      roughness: 0.2,
+      metalness: 0.1,
+      toneMapped: false
+    });
+
+    const depth = 0.14;
+    const thick = 0.065;
+
+    function addBar(x1, y1, x2, y2, thickness = thick) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, thickness, depth), logoMat);
+      bar.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0);
+      bar.rotation.z = Math.atan2(dy, dx);
+      topper.add(bar);
+    }
+
+    addBar(-0.52, 0.72, 0.52, 0.72);
+    addBar(-0.52, 0.06, 0.52, 0.06);
+    addBar(-0.52, 0.72, -0.52, 0.06);
+    addBar(0.52, 0.72, 0.52, 0.06);
+
+    addBar(-0.36, 0.72, -0.36, 0.20);
+    addBar(-0.04, 0.72, -0.04, 0.20);
+    addBar(-0.36, 0.20, -0.04, 0.20);
+
+    addBar(0.08, 0.52, 0.40, 0.52);
+    addBar(0.08, 0.22, 0.40, 0.22);
+    addBar(0.08, 0.52, 0.08, 0.22);
+    addBar(0.40, 0.52, 0.40, 0.22);
+    addBar(0.24, 0.52, 0.24, 0.22, 0.042);
+    addBar(0.08, 0.37, 0.40, 0.37, 0.042);
+
+    addBar(-0.74, -0.04, 0.74, -0.04);
+    addBar(-0.74, -0.04, 0.0, -0.74);
+    addBar(0.74, -0.04, 0.0, -0.74);
+
+    addBar(0.46, -0.29, 0.46, -0.66);
+    addBar(0.24, -0.52, 0.24, -0.66);
+    addBar(0.24, -0.66, 0.46, -0.66);
+
+    topper.scale.setScalar(1.12);
+    treeGroup.add(topper);
+
+    // Kar Taneleri
+    const snowCount = 550;
+    const snowGeo = new THREE.BufferGeometry();
+    const snowPos = new Float32Array(snowCount * 3);
+    const snowSpeeds = [];
+
+    for (let i = 0; i < snowCount; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 20;
+      snowPos[i * 3 + 1] = Math.random() * 14 - 1;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+      snowSpeeds.push(0.008 + Math.random() * 0.018);
+    }
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+
+    const snowMat = new THREE.PointsMaterial({
+      color: '#f5efe6',
+      size: 0.055,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const snow = new THREE.Points(snowGeo, snowMat);
+    scene.add(snow);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      treeGroup.rotation.y = t * 0.14;
+      topper.rotation.y = -t * 0.45;
+
+      bulbs.forEach(b => {
+        b.mat.emissiveIntensity = 1.65 + Math.sin(t * b.speed + b.offset) * 0.95;
+      });
+
+      const posArr = snowGeo.attributes.position.array;
+      for (let i = 0; i < snowCount; i++) {
+        posArr[i * 3 + 1] -= snowSpeeds[i];
+        posArr[i * 3] += Math.sin(t * 0.5 + i) * 0.0018;
+        if (posArr[i * 3 + 1] < -0.5) {
+          posArr[i * 3 + 1] = 12;
+        }
+      }
+      snowGeo.attributes.position.needsUpdate = true;
+
+      controls.update();
+      composer.render();
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    });
   </script>
 </body>
 </html>
