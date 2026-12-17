@@ -14,6 +14,8 @@
       font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
       touch-action: none;
       -webkit-text-size-adjust: 100%;
+      user-select: none;
+      -webkit-user-select: none;
     }
     canvas {
       display: block;
@@ -123,6 +125,35 @@
       pointer-events: none;
     }
 
+    /* === BAN OVERLAY === */
+    .ban-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: #0d0203;
+      color: #f4efe6;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+    .ban-screen.active { display: flex; }
+    .ban-screen h1 {
+      font-size: 18px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #ff4d5a;
+      margin-bottom: 12px;
+    }
+    .ban-screen p {
+      font-size: 13px;
+      color: rgba(244, 239, 230, 0.65);
+      max-width: 320px;
+      line-height: 1.5;
+    }
+
     /* === REKLAMSIZ ITUNES MINI PLAYER === */
     .mini-player {
       position: fixed;
@@ -165,6 +196,8 @@
       color: #fff;
       font-size: 15px;
       outline: none;
+      user-select: text;
+      -webkit-user-select: text;
     }
     .search-row input::placeholder {
       color: rgba(244, 239, 230, 0.45);
@@ -342,6 +375,8 @@
       font-family: inherit;
       outline: none;
       margin-bottom: 10px;
+      user-select: text;
+      -webkit-user-select: text;
     }
     .wish-card textarea {
       min-height: 82px;
@@ -448,6 +483,11 @@
   </style>
 </head>
 <body>
+  <div class="ban-screen" id="banScreen">
+    <h1>Access Denied</h1>
+    <p id="banReason">Your IP address has been banned due to suspicious activity or tampering attempts.</p>
+  </div>
+
   <div class="grain"></div>
   <div class="vignette"></div>
   <div class="brand">
@@ -507,6 +547,21 @@
   <audio id="itunesAudio" loop playsinline></audio>
 
   <script>
+    // === TEMEL SAĞ TIK & KISAYOL ENGELİ ===
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('keydown', (e) => {
+      if (
+        e.key === 'F12' ||
+        (e.ctrlKey && e.shiftKey && ['I', 'J', 'C', 'i', 'j', 'c'].includes(e.key)) ||
+        (e.ctrlKey && ['U', 'u', 'S', 's'].includes(e.key)) ||
+        (e.metaKey && e.altKey && ['I', 'J', 'C', 'i', 'j', 'c'].includes(e.key))
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }
+    });
+
     // === REKLAMSIZ ITUNES SEARCH PLAYER ===
     const togglePlayer = document.getElementById('togglePlayer');
     const miniPlayer = document.getElementById('miniPlayer');
@@ -615,7 +670,6 @@
       }
     });
 
-    // Açılışta varsayılan olarak Sweater Weather yüklü gelsin (reklamsız)
     searchItunes('Sweater Weather', true);
   </script>
 
@@ -665,6 +719,69 @@
     getAnalytics(app);
     const db = getFirestore(app);
     const wishesCol = collection(db, 'wishes');
+    const bannedCol = collection(db, 'banned_ips');
+
+    // === ANTI-CHEAT & IP BAN SİSTEMİ ===
+    const banScreen = document.getElementById('banScreen');
+    const banReasonEl = document.getElementById('banReason');
+    let currentUserIp = 'unknown';
+    let isBanned = false;
+    let spamAttempts = 0;
+
+    function lockSite(reason) {
+      isBanned = true;
+      banReasonEl.textContent = reason || 'Your IP address has been banned due to suspicious activity.';
+      banScreen.classList.add('active');
+    }
+
+    async function banUserIp(reason) {
+      if (isBanned) return;
+      lockSite(reason);
+      localStorage.setItem('nbhd_banned', 'true');
+      if (currentUserIp && currentUserIp !== 'unknown') {
+        try {
+          const existing = await getDocs(query(bannedCol, where('ip', '==', currentUserIp)));
+          if (existing.empty) {
+            await addDoc(bannedCol, {
+              ip: currentUserIp,
+              reason: reason || 'tampering',
+              createdAt: serverTimestamp()
+            });
+          }
+        } catch (_) {}
+      }
+    }
+
+    async function checkBanStatus() {
+      if (localStorage.getItem('nbhd_banned') === 'true') {
+        lockSite('Your access has been permanently restricted.');
+        return;
+      }
+      try {
+        const ipRes = await fetch('https://api.ipify.org?format=json');
+        const ipData = await ipRes.json();
+        currentUserIp = ipData.ip || 'unknown';
+        if (currentUserIp !== 'unknown') {
+          const snap = await getDocs(query(bannedCol, where('ip', '==', currentUserIp)));
+          if (!snap.empty) {
+            localStorage.setItem('nbhd_banned', 'true');
+            lockSite('Your IP address has been banned from this site.');
+          }
+        }
+      } catch (_) {}
+    }
+    checkBanStatus();
+
+    // Basit DevTools açık kalma kontrolü (sadece masaüstünde anlamlıdır)
+    if (!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      setInterval(() => {
+        const widthDiff = window.outerWidth - window.innerWidth > 170;
+        const heightDiff = window.outerHeight - window.innerHeight > 170;
+        if ((widthDiff || heightDiff) && !isBanned) {
+          banUserIp('Developer tools / console tampering detected.');
+        }
+      }, 2500);
+    }
 
     // === THREE.JS SCENE ===
     const scene = new THREE.Scene();
@@ -989,7 +1106,23 @@
       pulseRing.visible = true;
     }
 
-    // === FIREBASE DİLEKLERİ MEVCUT SÜSLERE DAĞIT (ORİJİNAL RENK KORUNUR) ===
+    // === WISH UI ELEMANLARI ===
+    const openWishBtn = document.getElementById('openWishBtn');
+    const wishModal = document.getElementById('wishModal');
+    const cancelWishBtn = document.getElementById('cancelWishBtn');
+    const submitWishBtn = document.getElementById('submitWishBtn');
+    const wishName = document.getElementById('wishName');
+    const wishMessage = document.getElementById('wishMessage');
+    const wishPopup = document.getElementById('wishPopup');
+    const closeWishPopup = document.getElementById('closeWishPopup');
+    const popupName = document.getElementById('popupName');
+    const popupMsg = document.getElementById('popupMsg');
+    const wishNav = document.getElementById('wishNav');
+    const prevWishBtn = document.getElementById('prevWishBtn');
+    const nextWishBtn = document.getElementById('nextWishBtn');
+    const wishCounter = document.getElementById('wishCounter');
+
+    // === FIREBASE DİLEKLERİ MEVCUT SÜSLERE DAĞIT & OTOMATİK KİLİT SENKRONİZASYONU ===
     const allWishes = [];
 
     function assignWishesToBaubles() {
@@ -1012,6 +1145,20 @@
           lastRemindTime = clock.getElapsedTime();
         }
       });
+
+      // Kalıcı çözüm: Firebase'den bu kullanıcının kaydı silindiyse tarayıcı kilidini otomatik sıfırla
+      if (savedHandle && !myBauble) {
+        localStorage.removeItem('nbhd_wish_sent');
+        localStorage.removeItem('nbhd_my_wish_handle');
+        openWishBtn.style.display = '';
+        openWishBtn.classList.remove('hidden');
+        openWishBtn.textContent = '✦ + Wish';
+      } else if (!savedHandle && localStorage.getItem('nbhd_wish_sent') === 'true') {
+        localStorage.removeItem('nbhd_wish_sent');
+        openWishBtn.style.display = '';
+        openWishBtn.classList.remove('hidden');
+        openWishBtn.textContent = '✦ + Wish';
+      }
     }
 
     const qWishes = query(wishesCol, orderBy('createdAt', 'desc'), limit(200));
@@ -1029,22 +1176,6 @@
     }, (err) => {
       console.error('Firestore listener error:', err);
     });
-
-    // === WISH UI, IP/HANDLE LIMIT & RAYCASTER ===
-    const openWishBtn = document.getElementById('openWishBtn');
-    const wishModal = document.getElementById('wishModal');
-    const cancelWishBtn = document.getElementById('cancelWishBtn');
-    const submitWishBtn = document.getElementById('submitWishBtn');
-    const wishName = document.getElementById('wishName');
-    const wishMessage = document.getElementById('wishMessage');
-    const wishPopup = document.getElementById('wishPopup');
-    const closeWishPopup = document.getElementById('closeWishPopup');
-    const popupName = document.getElementById('popupName');
-    const popupMsg = document.getElementById('popupMsg');
-    const wishNav = document.getElementById('wishNav');
-    const prevWishBtn = document.getElementById('prevWishBtn');
-    const nextWishBtn = document.getElementById('nextWishBtn');
-    const wishCounter = document.getElementById('wishCounter');
 
     let currentList = [];
     let currentIdx = 0;
@@ -1084,6 +1215,7 @@
 
     openWishBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (isBanned) return;
       if (localStorage.getItem('nbhd_wish_sent') === 'true') return;
       wishModal.classList.add('open');
     });
@@ -1091,7 +1223,14 @@
     closeWishPopup.addEventListener('click', () => wishPopup.classList.remove('open'));
 
     submitWishBtn.addEventListener('click', async () => {
-      if (localStorage.getItem('nbhd_wish_sent') === 'true') return;
+      if (isBanned) return;
+      if (localStorage.getItem('nbhd_wish_sent') === 'true') {
+        spamAttempts++;
+        if (spamAttempts >= 3) {
+          await banUserIp('Repeated unauthorized wish submission attempts.');
+        }
+        return;
+      }
 
       const typedName = wishName.value.trim();
       if (!typedName.startsWith('@')) {
@@ -1119,12 +1258,15 @@
       submitWishBtn.textContent = 'Checking...';
 
       try {
-        let userIp = 'unknown';
-        try {
-          const ipRes = await fetch('https://api.ipify.org?format=json');
-          const ipData = await ipRes.json();
-          userIp = ipData.ip || 'unknown';
-        } catch (_) {}
+        let userIp = currentUserIp;
+        if (!userIp || userIp === 'unknown') {
+          try {
+            const ipRes = await fetch('https://api.ipify.org?format=json');
+            const ipData = await ipRes.json();
+            userIp = ipData.ip || 'unknown';
+            currentUserIp = userIp;
+          } catch (_) {}
+        }
 
         const nameSnap = await getDocs(query(wishesCol, where('name', '==', handle)));
         if (!nameSnap.empty) {
@@ -1175,6 +1317,7 @@
     });
 
     renderer.domElement.addEventListener('pointerup', (e) => {
+      if (isBanned) return;
       const dx = e.clientX - downPos.x;
       const dy = e.clientY - downPos.y;
       if (Math.hypot(dx, dy) > 8) return;
@@ -1291,6 +1434,7 @@
 
     function animate() {
       requestAnimationFrame(animate);
+      if (isBanned) return;
       const t = clock.getElapsedTime();
 
       if (t >= nextModeTime) {
@@ -1323,7 +1467,6 @@
       }
       snowGeo.attributes.position.needsUpdate = true;
 
-      // Kendi dileğimiz varsa ve bu oturumda 2 kez tıklanmadıysa her 20 saniyede bir hatırlat
       if (myBauble && !pulseDisabled && !pulseBauble && t - lastRemindTime >= 20) {
         lastRemindTime = t;
         triggerBaublePulse(myBauble);
