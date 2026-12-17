@@ -917,7 +917,7 @@
       return { ok: true };
     }
 
-    // === FIREBASE DİLEKLERİ MEVCUT SÜSLERE DAĞIT ===
+    // === FIREBASE DİLEKLERİ MEVCUT SÜSLERE DAĞIT (ORİJİNAL RENK KORUNUR) ===
     const allWishes = [];
 
     function assignWishesToBaubles() {
@@ -930,8 +930,7 @@
       allWishes.forEach((w, idx) => {
         const targetBauble = baubleMeshes[idx % baubleMeshes.length];
         targetBauble.userData.wishes.push(w);
-        targetBauble.material.emissive.set('#ffcf86');
-        targetBauble.material.emissiveIntensity = 0.28;
+        // Süsün rengi/parlaklığı hiç değişmez, tamamen orijinal kalır
       });
     }
 
@@ -1109,7 +1108,7 @@
       }
     });
 
-    // === 3D THE NEIGHBOURHOOD LOGO ===
+    // === 3D THE NEIGHBOURHOOD LOGO (çok az yukarı kaldırıldı: 6.46) ===
     const logoMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(1.45, 1.42, 1.38),
       toneMapped: false,
@@ -1125,7 +1124,7 @@
     }
 
     const topper = new THREE.Group();
-    topper.position.set(0, 6.38, 0);
+    topper.position.set(0, 6.46, 0);
 
     const extSettings = { depth: 0.08, bevelEnabled: false };
 
