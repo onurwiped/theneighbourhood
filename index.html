@@ -32,8 +32,8 @@
 
     .brand {
       position: fixed;
-      top: 32px;
-      left: 32px;
+      top: 28px;
+      left: 28px;
       z-index: 11;
       color: #f4efe6;
       letter-spacing: 0.22em;
@@ -47,7 +47,7 @@
 
     .sub {
       position: fixed;
-      bottom: 26px;
+      bottom: 22px;
       width: 100%;
       z-index: 11;
       text-align: center;
@@ -57,13 +57,200 @@
       text-transform: uppercase;
       pointer-events: none;
     }
+
+    /* Player Aç/Kapat Butonu */
+    .audio-btn {
+      position: fixed;
+      top: 28px;
+      right: 28px;
+      z-index: 30;
+      background: rgba(20, 4, 6, 0.55);
+      border: 1px solid rgba(244, 239, 230, 0.28);
+      color: #f4efe6;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* Mini Player Paneli */
+    .mini-player {
+      position: fixed;
+      top: 72px;
+      right: 28px;
+      z-index: 30;
+      width: 300px;
+      max-width: calc(100vw - 56px);
+      background: rgba(18, 4, 6, 0.78);
+      border: 1px solid rgba(244, 239, 230, 0.18);
+      border-radius: 16px;
+      padding: 12px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: #f4efe6;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+      display: none;
+    }
+    .mini-player.open { display: block; }
+
+    .search-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .search-row input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 7px 10px;
+      color: #fff;
+      font-size: 12px;
+      outline: none;
+    }
+    .search-row input::placeholder { color: rgba(244, 239, 230, 0.45); }
+    .search-row button {
+      background: #f4efe6;
+      color: #160406;
+      border: none;
+      border-radius: 10px;
+      padding: 0 12px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .quick-tracks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .chip {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f4efe6;
+      font-size: 10px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .chip:hover { background: rgba(255, 255, 255, 0.2); }
+
+    .embed-box {
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+    }
+    .embed-box iframe {
+      width: 100%;
+      height: 80px;
+      border: 0;
+      display: block;
+    }
+
+    .hint-small {
+      margin-top: 6px;
+      font-size: 9px;
+      color: rgba(244, 239, 230, 0.45);
+      letter-spacing: 0.04em;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
   <div class="grain"></div>
   <div class="vignette"></div>
   <div class="brand">THE<br>NEIGHBOURHOOD<br><span style="opacity:.45;font-size:10px;letter-spacing:0.28em">@NBHDTIMES</span></div>
+
+  <button class="audio-btn" id="togglePlayer">♫ Player</button>
+
+  <div class="mini-player" id="miniPlayer">
+    <div class="search-row">
+      <input type="text" id="songInput" placeholder="Şarkı adı veya Spotify linki..." />
+      <button id="playBtn">Çal</button>
+    </div>
+    <div class="quick-tracks">
+      <button class="chip" data-sp="2QjOHCTQ1Jl3zawyYOpxh6">Sweater Weather</button>
+      <button class="chip" data-sp="5E30LdtzQTGqRvNd7l6kG5">Daddy Issues</button>
+      <button class="chip" data-sp="2K7xn816oNHJZ0aVqdQsha">Softcore</button>
+      <button class="chip" data-sp="2xql0pid3EUwW38AsywxhV">Reflections</button>
+      <button class="chip" data-sp="5h8zN2N5v4oP5G0c1vF9mH">The Beach</button>
+    </div>
+    <div class="embed-box" id="embedBox">
+      <iframe
+        src="https://open.spotify.com/embed/track/2QjOHCTQ1Jl3zawyYOpxh6?utm_source=generator&theme=0"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+        loading="lazy">
+      </iframe>
+    </div>
+    <div class="hint-small">Şarkı adı yazıp Çal'a bas veya Spotify linki yapıştır</div>
+  </div>
+
   <div class="sub">Döndürmek için sürükle • Yakınlaştır</div>
+
+  <script>
+    const togglePlayer = document.getElementById('togglePlayer');
+    const miniPlayer = document.getElementById('miniPlayer');
+    const songInput = document.getElementById('songInput');
+    const playBtn = document.getElementById('playBtn');
+    const embedBox = document.getElementById('embedBox');
+
+    togglePlayer.addEventListener('click', (e) => {
+      e.stopPropagation();
+      miniPlayer.classList.toggle('open');
+    });
+
+    function loadSpotifyTrack(trackId) {
+      embedBox.innerHTML = `<iframe src="https://open.spotify.com/embed/track/${trackId}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+    }
+
+    function loadYouTubeSearch(query) {
+      const q = encodeURIComponent(`The Neighbourhood ${query}`);
+      embedBox.innerHTML = `<iframe style="height:152px" src="https://www.youtube.com/embed?listType=search&list=${q}&autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+    }
+
+    document.querySelectorAll('.chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        loadSpotifyTrack(btn.dataset.sp);
+      });
+    });
+
+    function handleSearch() {
+      const val = songInput.value.trim();
+      if (!val) return;
+
+      // Spotify track linki yapıştırıldıysa doğrudan Spotify'dan çal
+      const spMatch = val.match(/spotify\.com\/(?:intl-[a-z]+\/)?track\/([a-zA-Z0-9]+)/);
+      if (spMatch) {
+        loadSpotifyTrack(spMatch[1]);
+        return;
+      }
+
+      // YouTube linki yapıştırıldıysa doğrudan çal
+      const ytMatch = val.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      if (ytMatch) {
+        embedBox.innerHTML = `<iframe style="height:152px" src="https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+        return;
+      }
+
+      // Şarkı adı yazıldıysa YouTube aramasından çal
+      loadYouTubeSearch(val);
+    }
+
+    playBtn.addEventListener('click', handleSearch);
+    songInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleSearch();
+    });
+  </script>
 
   <script type="importmap">
     {
@@ -88,20 +275,24 @@
     const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 3.6, 13.5);
 
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(dpr);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     document.body.appendChild(renderer.domElement);
 
     const composer = new EffectComposer(renderer);
+    composer.setPixelRatio(dpr);
+    composer.setSize(window.innerWidth, window.innerHeight);
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.55,
-      0.75,
-      0.42
+      new THREE.Vector2(window.innerWidth * dpr, window.innerHeight * dpr),
+      0.42,
+      0.7,
+      0.45
     );
     composer.addPass(bloomPass);
 
@@ -240,62 +431,72 @@
       treeGroup.add(b);
     }
 
-    // === BIREBIR THE NEIGHBOURHOOD 3D LOGO (Ters Ev Outline) ===
-    const topper = new THREE.Group();
-    topper.position.set(0, 7.05, 0);
-
+    // === BIREBIR THE NEIGHBOURHOOD VEKTÖR 3D LOGO (ExtrudeGeometry) ===
     const logoMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      emissive: '#f5efe6',
-      emissiveIntensity: 1.35,
+      emissive: '#ffffff',
+      emissiveIntensity: 0.85,
       roughness: 0.2,
-      metalness: 0.1,
+      metalness: 0.05,
       toneMapped: false
     });
 
-    const depth = 0.14;
-    const thick = 0.065;
-
-    function addBar(x1, y1, x2, y2, thickness = thick) {
-      const dx = x2 - x1;
-      const dy = y2 - y1;
-      const len = Math.hypot(dx, dy);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, thickness, depth), logoMat);
-      bar.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0);
-      bar.rotation.z = Math.atan2(dy, dx);
-      topper.add(bar);
+    function createRectMesh(x1, y1, x2, y2, depth = 0.08) {
+      const w = x2 - x1;
+      const h = y2 - y1;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), logoMat);
+      mesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0);
+      return mesh;
     }
 
-    // 1. Üst ev gövdesi (dış çerçeve)
-    addBar(-0.52, 0.72, 0.52, 0.72); // üst kenar
-    addBar(-0.52, 0.06, 0.52, 0.06); // alt kenar (çatıya bakan)
-    addBar(-0.52, 0.72, -0.52, 0.06); // sol duvar
-    addBar(0.52, 0.72, 0.52, 0.06);   // sağ duvar
+    const topper = new THREE.Group();
+    topper.position.set(0, 6.72, 0);
 
-    // 2. Sol kapı (ters durduğu için üstten sarkan iç dikdörtgen)
-    addBar(-0.36, 0.72, -0.36, 0.20);
-    addBar(-0.04, 0.72, -0.04, 0.20);
-    addBar(-0.36, 0.20, -0.04, 0.20);
+    const extSettings = { depth: 0.08, bevelEnabled: false };
 
-    // 3. Sağ pencere (4 bölmeli kare)
-    addBar(0.08, 0.52, 0.40, 0.52); // üst
-    addBar(0.08, 0.22, 0.40, 0.22); // alt
-    addBar(0.08, 0.52, 0.08, 0.22); // sol
-    addBar(0.40, 0.52, 0.40, 0.22); // sağ
-    addBar(0.24, 0.52, 0.24, 0.22, 0.042); // dikey artı
-    addBar(0.08, 0.37, 0.40, 0.37, 0.042); // yatay artı
+    // Üst dış gövde
+    topper.add(createRectMesh(-0.52, 0.66, 0.52, 0.72));
+    topper.add(createRectMesh(-0.52, 0.06, 0.52, 0.12));
+    topper.add(createRectMesh(-0.52, 0.06, -0.46, 0.72));
+    topper.add(createRectMesh(0.46, 0.06, 0.52, 0.72));
 
-    // 4. Alt ters üçgen çatı (saçaklar gövdeden taşar)
-    addBar(-0.74, -0.04, 0.74, -0.04); // çatı yatay çizgisi
-    addBar(-0.74, -0.04, 0.0, -0.74);  // sol eğim
-    addBar(0.74, -0.04, 0.0, -0.74);   // sağ eğim
+    // Sol kapı
+    topper.add(createRectMesh(-0.36, 0.20, -0.30, 0.72));
+    topper.add(createRectMesh(-0.10, 0.20, -0.04, 0.72));
+    topper.add(createRectMesh(-0.36, 0.20, -0.04, 0.26));
 
-    // 5. Sağ alttaki baca (ters evin çatısından aşağı inen)
-    addBar(0.46, -0.29, 0.46, -0.66); // sağ baca çizgisi
-    addBar(0.24, -0.52, 0.24, -0.66); // sol baca çizgisi
-    addBar(0.24, -0.66, 0.46, -0.66); // alt baca çizgisi
+    // Sağ 4 bölmeli pencere
+    topper.add(createRectMesh(0.08, 0.46, 0.40, 0.52));
+    topper.add(createRectMesh(0.08, 0.22, 0.40, 0.28));
+    topper.add(createRectMesh(0.08, 0.22, 0.14, 0.52));
+    topper.add(createRectMesh(0.34, 0.22, 0.40, 0.52));
+    topper.add(createRectMesh(0.22, 0.22, 0.26, 0.52));
+    topper.add(createRectMesh(0.08, 0.35, 0.40, 0.39));
 
-    topper.scale.setScalar(1.12);
+    // Alt ters üçgen çatı (ExtrudeGeometry ile pürüzsüz tek parça)
+    const roofShape = new THREE.Shape();
+    roofShape.moveTo(-0.76, -0.02);
+    roofShape.lineTo(0.76, -0.02);
+    roofShape.lineTo(0.0, -0.76);
+    roofShape.closePath();
+
+    const roofHole = new THREE.Path();
+    roofHole.moveTo(-0.62, -0.08);
+    roofHole.lineTo(0.62, -0.08);
+    roofHole.lineTo(0.0, -0.68);
+    roofHole.closePath();
+    roofShape.holes.push(roofHole);
+
+    const roofGeo = new THREE.ExtrudeGeometry(roofShape, extSettings);
+    roofGeo.translate(0, 0, -0.04);
+    topper.add(new THREE.Mesh(roofGeo, logoMat));
+
+    // Sağ baca
+    topper.add(createRectMesh(0.41, -0.66, 0.47, -0.32));
+    topper.add(createRectMesh(0.24, -0.66, 0.30, -0.49));
+    topper.add(createRectMesh(0.24, -0.66, 0.47, -0.60));
+
+    topper.scale.setScalar(0.66);
     treeGroup.add(topper);
 
     // Kar Taneleri
@@ -351,10 +552,13 @@
     animate();
 
     window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      composer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w * dpr, h * dpr);
     });
   </script>
 </body>
