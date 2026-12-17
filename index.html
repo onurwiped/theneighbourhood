@@ -77,9 +77,7 @@
       opacity: 1;
       transition: opacity 0.8s ease;
     }
-    .sub.hidden {
-      opacity: 0;
-    }
+    .sub.hidden { opacity: 0; }
 
     .audio-btn {
       position: fixed;
@@ -125,6 +123,7 @@
       pointer-events: none;
     }
 
+    /* === REKLAMSIZ ITUNES MINI PLAYER === */
     .mini-player {
       position: fixed;
       top: 72px;
@@ -132,7 +131,7 @@
       z-index: 30;
       width: 300px;
       max-width: calc(100vw - 56px);
-      background: rgba(18, 4, 6, 0.82);
+      background: rgba(18, 4, 6, 0.85);
       border: 1px solid rgba(244, 239, 230, 0.18);
       border-radius: 16px;
       padding: 12px;
@@ -164,12 +163,12 @@
       border-radius: 10px;
       padding: 7px 10px;
       color: #fff;
-      font-size: 16px;
+      font-size: 15px;
       outline: none;
     }
     .search-row input::placeholder {
       color: rgba(244, 239, 230, 0.45);
-      font-size: 13px;
+      font-size: 12px;
     }
     .search-row button {
       background: #f4efe6;
@@ -184,23 +183,105 @@
       cursor: pointer;
     }
 
-    .embed-box {
-      width: 100%;
+    .now-playing {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
       border-radius: 12px;
-      overflow: hidden;
-      background: #000;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(244, 239, 230, 0.1);
     }
-    .embed-box iframe {
-      width: 100%;
-      height: 158px;
-      border: 0;
-      display: block;
+    .np-art {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+    .np-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .np-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f4efe6;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .np-artist {
+      font-size: 10px;
+      color: rgba(244, 239, 230, 0.6);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .np-toggle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(244, 239, 230, 0.35);
+      background: rgba(244, 239, 230, 0.12);
+      color: #f4efe6;
+      font-size: 13px;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .track-list {
+      margin-top: 8px;
+      max-height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .track-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .track-item:hover { background: rgba(255, 255, 255, 0.09); }
+    .track-item img {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+    .track-item-text {
+      flex: 1;
+      min-width: 0;
+    }
+    .track-item-title {
+      font-size: 11px;
+      color: #f4efe6;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .track-item-sub {
+      font-size: 9px;
+      color: rgba(244, 239, 230, 0.5);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .hint-small {
       margin-top: 6px;
       font-size: 9px;
-      color: rgba(244, 239, 230, 0.48);
+      color: rgba(244, 239, 230, 0.45);
       letter-spacing: 0.04em;
       text-align: center;
     }
@@ -291,7 +372,7 @@
       border-color: #f4efe6;
     }
 
-    /* === WISH VIEWER POPUP (SOFT ANİMASYONLU) === */
+    /* === WISH VIEWER POPUP === */
     .wish-popup {
       position: fixed;
       bottom: 102px;
@@ -364,16 +445,6 @@
       font-size: 11px;
       cursor: pointer;
     }
-
-    #bg-yt-player {
-      position: fixed;
-      width: 1px;
-      height: 1px;
-      opacity: 0;
-      pointer-events: none;
-      left: -9999px;
-      top: -9999px;
-    }
   </style>
 </head>
 <body>
@@ -388,17 +459,21 @@
 
   <div class="mini-player" id="miniPlayer">
     <div class="search-row">
-      <input type="text" id="songInput" placeholder="Song title or YouTube link..." />
-      <button id="playBtn">Play</button>
+      <input type="text" id="songInput" placeholder="Search song (ad-free)..." />
+      <button id="searchBtn">Find</button>
     </div>
-    <div class="embed-box" id="embedBox">
-      <iframe
-        src="https://www.youtube.com/embed/GCdwKhTtNNw?playsinline=1&rel=0"
-        allow="autoplay; encrypted-media"
-        allowfullscreen>
-      </iframe>
+
+    <div class="now-playing">
+      <img class="np-art" id="npArt" alt="" />
+      <div class="np-info">
+        <div class="np-title" id="npTitle">Sweater Weather</div>
+        <div class="np-artist" id="npArtist">The Neighbourhood</div>
+      </div>
+      <button class="np-toggle" id="npToggle">▶</button>
     </div>
-    <div class="hint-small" id="statusText">Type a song title and tap Play, or paste a YouTube link</div>
+
+    <div class="track-list" id="trackList"></div>
+    <div class="hint-small" id="statusText">Ad-free 30s previews via iTunes</div>
   </div>
 
   <button class="wish-fab" id="openWishBtn">✦ + Wish</button>
@@ -428,121 +503,120 @@
 
   <div class="sub" id="hintText">Drag to rotate • Pinch to zoom</div>
 
-  <!-- Independent background audio (1%) -->
-  <div id="bg-yt-player"></div>
+  <!-- REKLAMSIZ HTML5 AUDIO -->
+  <audio id="itunesAudio" loop playsinline></audio>
 
-  <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    let bgPlayer;
-    let bgReady = false;
-    let bgStarted = false;
-
-    function onYouTubeIframeAPIReady() {
-      bgPlayer = new YT.Player('bg-yt-player', {
-        height: '1',
-        width: '1',
-        videoId: '7BrIJrjxVxA',
-        playerVars: {
-          autoplay: 0,
-          loop: 1,
-          playlist: '7BrIJrjxVxA',
-          controls: 0,
-          modestbranding: 1,
-          playsinline: 1
-        },
-        events: {
-          onReady: (e) => {
-            bgReady = true;
-            e.target.setVolume(1);
-          },
-          onStateChange: (e) => {
-            if (e.data === YT.PlayerState.ENDED) {
-              bgPlayer.setVolume(1);
-              bgPlayer.playVideo();
-            }
-          }
-        }
-      });
-    }
-
-    function ensureBgAudio() {
-      if (bgReady && !bgStarted) {
-        bgPlayer.setVolume(1);
-        bgPlayer.playVideo();
-        bgStarted = true;
-      }
-    }
-
-    window.addEventListener('pointerdown', () => {
-      if (!bgStarted) ensureBgAudio();
-    }, { once: true });
-
-    // === YOUTUBE MINI PLAYER ===
+    // === REKLAMSIZ ITUNES SEARCH PLAYER ===
     const togglePlayer = document.getElementById('togglePlayer');
     const miniPlayer = document.getElementById('miniPlayer');
     const songInput = document.getElementById('songInput');
-    const playBtn = document.getElementById('playBtn');
-    const embedBox = document.getElementById('embedBox');
+    const searchBtn = document.getElementById('searchBtn');
+    const trackList = document.getElementById('trackList');
     const statusText = document.getElementById('statusText');
+    const audioEl = document.getElementById('itunesAudio');
+    const npArt = document.getElementById('npArt');
+    const npTitle = document.getElementById('npTitle');
+    const npArtist = document.getElementById('npArtist');
+    const npToggle = document.getElementById('npToggle');
 
-    const trackMap = {
-      'sweater weather': 'GCdwKhTtNNw',
-      'daddy issues': '_lMlsPQJs6U',
-      'softcore': 'ggG9ySCChYw',
-      'reflections': 'x47TgeRJtH0',
-      'the beach': 'u3vK1N2C4sE',
-      'wiped out': 'dV3Q8v2h3zI',
-      'afraid': 'O_3b5iX7eG8',
-      'cry baby': 'r4l9bFqgMaQ',
-      'devils advocate': 'J3v9L3z8K3M',
-      'pretty boy': 'J52z4R4Z1oY',
-      'you get me so high': 'jR5o7bK2y9M',
-      'west coast': 'nM9W2s3X4cE',
-      'honest': 'dT2p8mN4v0Q',
-      'r.i.p. 2 my youth': 'vKH-rcO6PA8',
-      'rip 2 my youth': 'vKH-rcO6PA8',
-      'flawless': 'Rk3p9bN2x1M',
-      'void': 'kP2x8nL4v0Q',
-      'cherry flavoured': 'jW3p7nM2x9E'
-    };
+    let currentTrackLoaded = false;
 
     togglePlayer.addEventListener('click', (e) => {
       e.stopPropagation();
       miniPlayer.classList.toggle('open');
     });
 
-    function playVideoId(id, label) {
-      embedBox.innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
-      if (label) statusText.textContent = label;
+    function loadAndPlay(track, autoPlay = true) {
+      if (!track || !track.previewUrl) return;
+      audioEl.src = track.previewUrl;
+      audioEl.volume = 0.6;
+      npTitle.textContent = track.trackName || 'Unknown';
+      npArtist.textContent = track.artistName || 'The Neighbourhood';
+      npArt.src = (track.artworkUrl100 || '').replace('100x100bb', '200x200bb');
+      currentTrackLoaded = true;
+
+      if (autoPlay) {
+        audioEl.play().then(() => {
+          npToggle.textContent = '⏸';
+          statusText.textContent = 'Playing (ad-free)';
+        }).catch(() => {
+          npToggle.textContent = '▶';
+          statusText.textContent = 'Tap play to start';
+        });
+      }
     }
 
-    function handleSearch() {
-      const raw = songInput.value.trim();
-      songInput.blur();
-      if (!raw) return;
-
-      const ytMatch = raw.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
-      if (ytMatch) {
-        playVideoId(ytMatch[1], 'Playing YouTube link');
-        return;
+    npToggle.addEventListener('click', () => {
+      if (!currentTrackLoaded) return;
+      if (audioEl.paused) {
+        audioEl.play().then(() => {
+          npToggle.textContent = '⏸';
+          statusText.textContent = 'Playing (ad-free)';
+        });
+      } else {
+        audioEl.pause();
+        npToggle.textContent = '▶';
+        statusText.textContent = 'Paused';
       }
+    });
 
-      const q = raw.toLowerCase();
-      for (const [name, id] of Object.entries(trackMap)) {
-        if (q.includes(name) || name.includes(q)) {
-          playVideoId(id, `Playing: ${name.toUpperCase()}`);
+    async function searchItunes(query, autoFirst = false) {
+      const q = query.trim();
+      if (!q) return;
+      statusText.textContent = 'Searching...';
+      trackList.innerHTML = '';
+
+      try {
+        const term = q.toLowerCase().includes('neighbourhood') ? q : `The Neighbourhood ${q}`;
+        const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=6`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const items = (data.results || []).filter(t => t.previewUrl);
+
+        if (!items.length) {
+          statusText.textContent = 'No songs found';
           return;
         }
-      }
 
-      const searchUrl = `https://www.youtube.com/results?search_query=The+Neighbourhood+${encodeURIComponent(raw)}`;
-      statusText.innerHTML = `Not in catalog — <a href="${searchUrl}" target="_blank" style="color:#ffd9a0;text-decoration:underline">Find on YouTube & paste link</a>`;
+        if (autoFirst) {
+          loadAndPlay(items[0], false);
+          statusText.textContent = 'Ad-free 30s previews via iTunes';
+          return;
+        }
+
+        statusText.textContent = `${items.length} results found`;
+        items.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'track-item';
+          row.innerHTML = `
+            <img src="${item.artworkUrl60 || item.artworkUrl100 || ''}" alt="" />
+            <div class="track-item-text">
+              <div class="track-item-title">${item.trackName}</div>
+              <div class="track-item-sub">${item.artistName}</div>
+            </div>
+          `;
+          row.addEventListener('click', () => loadAndPlay(item, true));
+          trackList.appendChild(row);
+        });
+      } catch (err) {
+        statusText.textContent = 'Search error, try again';
+      }
     }
 
-    playBtn.addEventListener('click', handleSearch);
-    songInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') handleSearch();
+    searchBtn.addEventListener('click', () => {
+      songInput.blur();
+      searchItunes(songInput.value, false);
     });
+    songInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        songInput.blur();
+        searchItunes(songInput.value, false);
+      }
+    });
+
+    // Açılışta varsayılan olarak Sweater Weather yüklü gelsin (reklamsız)
+    searchItunes('Sweater Weather', true);
   </script>
 
   <script type="importmap">
@@ -725,7 +799,6 @@
         );
         treeGroup.add(branch);
 
-        // Üstteki ve dışa bakan dallar zamanla daha belirgin ama hafif kar tutar
         branchMaterials.push({
           mat,
           baseColor: new THREE.Color(baseHex),
@@ -934,18 +1007,14 @@
 
     openWishBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (localStorage.getItem('nbhd_wish_sent') === 'true') {
-        return;
-      }
+      if (localStorage.getItem('nbhd_wish_sent') === 'true') return;
       wishModal.classList.add('open');
     });
     cancelWishBtn.addEventListener('click', () => wishModal.classList.remove('open'));
     closeWishPopup.addEventListener('click', () => wishPopup.classList.remove('open'));
 
     submitWishBtn.addEventListener('click', async () => {
-      if (localStorage.getItem('nbhd_wish_sent') === 'true') {
-        return;
-      }
+      if (localStorage.getItem('nbhd_wish_sent') === 'true') return;
 
       const rawHandle = wishName.value.trim().toLowerCase().replace(/^@/, '');
       const message = wishMessage.value.trim().slice(0, 180);
@@ -1153,12 +1222,10 @@
         b.mat.emissiveIntensity = Math.max(0.2, intensity);
       });
 
-      // Zemin kar birikmesi (aşırı olmayan, max 0.26 opaklık)
       if (snowGroundMat.opacity < 0.26) {
         snowGroundMat.opacity = Math.min(0.26, t * 0.0028);
       }
 
-      // Ağaç dallarında hafif kar/kırağı birikmesi (saniyede 4 kez güncellenir, performans dostu)
       const snowProgress = Math.min(1, t / 110);
       if (snowProgress <= 1 && t - lastFrostUpdate > 0.25) {
         lastFrostUpdate = t;
