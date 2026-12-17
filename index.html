@@ -117,6 +117,12 @@
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+    .wish-fab.hidden {
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
     }
 
     .mini-player {
@@ -138,7 +144,7 @@
       opacity: 0;
       pointer-events: none;
       transform: translateY(-8px) scale(0.97);
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transition: opacity 0.25s ease, transform 0.25s ease;
     }
     .mini-player.open {
       opacity: 1;
@@ -207,13 +213,19 @@
       background: rgba(10, 2, 4, 0.65);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      display: none;
+      display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
       touch-action: auto;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
     }
-    .wish-modal.open { display: flex; }
+    .wish-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
 
     .wish-card {
       width: 100%;
@@ -224,6 +236,11 @@
       padding: 18px;
       color: #f4efe6;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      transform: translateY(14px) scale(0.97);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .wish-modal.open .wish-card {
+      transform: translateY(0) scale(1);
     }
     .wish-card h3 {
       font-size: 12px;
@@ -274,12 +291,11 @@
       border-color: #f4efe6;
     }
 
-    /* === WISH VIEWER POPUP === */
+    /* === WISH VIEWER POPUP (SOFT ANİMASYONLU) === */
     .wish-popup {
       position: fixed;
       bottom: 102px;
       left: 50%;
-      transform: translateX(-50%);
       z-index: 40;
       width: min(320px, calc(100vw - 40px));
       background: rgba(22, 4, 6, 0.9);
@@ -290,10 +306,20 @@
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-      display: none;
       touch-action: auto;
+
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 14px) scale(0.96);
+      transition:
+        opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .wish-popup.open { display: block; }
+    .wish-popup.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0) scale(1);
+    }
     .wish-popup-close {
       position: absolute;
       top: 8px;
@@ -806,7 +832,6 @@
       allWishes.forEach((w, idx) => {
         const targetBauble = baubleMeshes[idx % baubleMeshes.length];
         targetBauble.userData.wishes.push(w);
-        // Sadece çok zarif, hafif bir parıltı (ağacın estetiğini bozmaz)
         targetBauble.material.emissive.set('#ffcf86');
         targetBauble.material.emissiveIntensity = 0.28;
       });
@@ -879,13 +904,12 @@
     });
 
     if (localStorage.getItem('nbhd_wish_sent') === 'true') {
-      openWishBtn.textContent = '✓ Wish Sent';
+      openWishBtn.style.display = 'none';
     }
 
     openWishBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (localStorage.getItem('nbhd_wish_sent') === 'true') {
-        alert('You have already hung a wish on this tree.');
         return;
       }
       wishModal.classList.add('open');
@@ -895,7 +919,6 @@
 
     submitWishBtn.addEventListener('click', async () => {
       if (localStorage.getItem('nbhd_wish_sent') === 'true') {
-        alert('You have already hung a wish on this tree.');
         return;
       }
 
@@ -948,6 +971,9 @@
 
         localStorage.setItem('nbhd_wish_sent', 'true');
         openWishBtn.textContent = '✓ Wish Sent';
+        setTimeout(() => {
+          openWishBtn.classList.add('hidden');
+        }, 1200);
         wishName.value = '';
         wishMessage.value = '';
         wishModal.classList.remove('open');
