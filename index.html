@@ -758,7 +758,10 @@
         return;
       }
       try {
-        const ipRes = await fetch('https://api.ipify.org?format=json');
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 3000);
+        const ipRes = await fetch('https://api.ipify.org?format=json', { signal: ctrl.signal });
+        clearTimeout(timer);
         const ipData = await ipRes.json();
         currentUserIp = ipData.ip || 'unknown';
         if (currentUserIp !== 'unknown') {
@@ -772,7 +775,7 @@
     }
     checkBanStatus();
 
-    // Basit DevTools açık kalma kontrolü (sadece masaüstünde anlamlıdır)
+    // Basit DevTools açık kalma kontrolü (yalnızca masaüstünde)
     if (!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
       setInterval(() => {
         const widthDiff = window.outerWidth - window.innerWidth > 170;
@@ -1138,7 +1141,8 @@
       allWishes.forEach((w, idx) => {
         const targetBauble = baubleMeshes[idx % baubleMeshes.length];
         targetBauble.userData.wishes.push(w);
-        if ((savedHandle && w.name === savedHandle) || (pendingHighlightHandle && w.name === pendingHighlightHandle)) {
+        if ((savedHandle && w.name.toLowerCase() === savedHandle.toLowerCase()) ||
+            (pendingHighlightHandle && w.name.toLowerCase() === pendingHighlightHandle.toLowerCase())) {
           myBauble = targetBauble;
           pendingHighlightHandle = null;
           triggerBaublePulse(targetBauble);
@@ -1147,19 +1151,21 @@
       });
 
       // Kalıcı çözüm: Firebase'den bu kullanıcının kaydı silindiyse tarayıcı kilidini otomatik sıfırla
-      if (savedHandle && !myBauble) {
+      if (savedHandle && !myBauble && !isSubmitting) {
         localStorage.removeItem('nbhd_wish_sent');
         localStorage.removeItem('nbhd_my_wish_handle');
         openWishBtn.style.display = '';
         openWishBtn.classList.remove('hidden');
         openWishBtn.textContent = '✦ + Wish';
-      } else if (!savedHandle && localStorage.getItem('nbhd_wish_sent') === 'true') {
+      } else if (!savedHandle && localStorage.getItem('nbhd_wish_sent') === 'true' && !isSubmitting) {
         localStorage.removeItem('nbhd_wish_sent');
         openWishBtn.style.display = '';
         openWishBtn.classList.remove('hidden');
         openWishBtn.textContent = '✦ + Wish';
       }
     }
+
+    let isSubmitting = false;
 
     const qWishes = query(wishesCol, orderBy('createdAt', 'desc'), limit(200));
     onSnapshot(qWishes, (snapshot) => {
@@ -1223,7 +1229,7 @@
     closeWishPopup.addEventListener('click', () => wishPopup.classList.remove('open'));
 
     submitWishBtn.addEventListener('click', async () => {
-      if (isBanned) return;
+      if (isBanned || isSubmitting) return;
       if (localStorage.getItem('nbhd_wish_sent') === 'true') {
         spamAttempts++;
         if (spamAttempts >= 3) {
@@ -1254,20 +1260,36 @@
       }
 
       const handle = '@' + rawHandle;
+
+      // 1. Önce bellekteki listeden anında kontrol et (bekleme yok)
+      const existsLocally = allWishes.some(w => w.name.toLowerCase() === handle);
+      if (existsLocally) {
+        alert('This Instagram username has already left a wish.');
+        return;
+      }
+
+      isSubmitting = true;
       submitWishBtn.disabled = true;
-      submitWishBtn.textContent = 'Checking...';
+      submitWishBtn.textContent = 'Saving...';
 
       try {
+        // 2. IP sorgusuna max 2.5 sn timeout koy ki "Checking..." hiç takılmasın
         let userIp = currentUserIp;
         if (!userIp || userIp === 'unknown') {
           try {
-            const ipRes = await fetch('https://api.ipify.org?format=json');
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 2500);
+            const ipRes = await fetch('https://api.ipify.org?format=json', { signal: ctrl.signal });
+            clearTimeout(timer);
             const ipData = await ipRes.json();
             userIp = ipData.ip || 'unknown';
             currentUserIp = userIp;
-          } catch (_) {}
+          } catch (_) {
+            userIp = 'unknown';
+          }
         }
 
+        // 3. Firestore'dan aynı kullanıcı adı ve aynı IP kontrolü
         const nameSnap = await getDocs(query(wishesCol, where('name', '==', handle)));
         if (!nameSnap.empty) {
           alert('This Instagram username has already left a wish.');
@@ -1281,6 +1303,11 @@
           }
         }
 
+        // 4. Dalga kilidini ve handle'ı addDoc ÖNCESİNDE ayarla ki onSnapshot anında yakalasın
+        pendingHighlightHandle = handle;
+        localStorage.setItem('nbhd_my_wish_handle', handle);
+        localStorage.setItem('nbhd_wish_sent', 'true');
+
         await addDoc(wishesCol, {
           name: handle,
           message,
@@ -1288,9 +1315,6 @@
           createdAt: serverTimestamp()
         });
 
-        pendingHighlightHandle = handle;
-        localStorage.setItem('nbhd_wish_sent', 'true');
-        localStorage.setItem('nbhd_my_wish_handle', handle);
         openWishBtn.textContent = '✓ Wish Sent';
         setTimeout(() => {
           openWishBtn.classList.add('hidden');
@@ -1299,9 +1323,14 @@
         wishMessage.value = '';
         wishModal.classList.remove('open');
       } catch (err) {
+        // Hata olursa kilidi geri al
+        localStorage.removeItem('nbhd_wish_sent');
+        localStorage.removeItem('nbhd_my_wish_handle');
+        pendingHighlightHandle = null;
         console.error('Failed to save wish:', err);
-        alert('Could not save wish. Check Firestore rules.');
+        alert('Could not save wish. Please try again.');
       } finally {
+        isSubmitting = false;
         submitWishBtn.disabled = false;
         submitWishBtn.textContent = 'Hang on Tree';
       }
