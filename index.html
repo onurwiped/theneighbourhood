@@ -917,6 +917,33 @@
       return { ok: true };
     }
 
+    // === YENİ DİLEK İÇİN KISA SÜRELİ DALGA / IŞIK HALKASI ===
+    const clock = new THREE.Clock();
+    let pulseBauble = null;
+    let pulseStartTime = -1;
+    let pendingHighlightHandle = null;
+
+    const pulseGeo = new THREE.RingGeometry(0.14, 0.19, 32);
+    const pulseMat = new THREE.MeshBasicMaterial({
+      color: '#ffdfb0',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const pulseRing = new THREE.Mesh(pulseGeo, pulseMat);
+    pulseRing.visible = false;
+    treeGroup.add(pulseRing);
+
+    function triggerBaublePulse(baubleMesh) {
+      if (!baubleMesh) return;
+      pulseBauble = baubleMesh;
+      pulseStartTime = clock.getElapsedTime();
+      pulseRing.position.copy(baubleMesh.position);
+      pulseRing.visible = true;
+    }
+
     // === FIREBASE DİLEKLERİ MEVCUT SÜSLERE DAĞIT (ORİJİNAL RENK KORUNUR) ===
     const allWishes = [];
 
@@ -930,7 +957,10 @@
       allWishes.forEach((w, idx) => {
         const targetBauble = baubleMeshes[idx % baubleMeshes.length];
         targetBauble.userData.wishes.push(w);
-        // Süsün rengi/parlaklığı hiç değişmez, tamamen orijinal kalır
+        if (pendingHighlightHandle && w.name === pendingHighlightHandle) {
+          pendingHighlightHandle = null;
+          triggerBaublePulse(targetBauble);
+        }
       });
     }
 
@@ -1062,6 +1092,7 @@
           createdAt: serverTimestamp()
         });
 
+        pendingHighlightHandle = handle;
         localStorage.setItem('nbhd_wish_sent', 'true');
         openWishBtn.textContent = '✓ Wish Sent';
         setTimeout(() => {
@@ -1108,7 +1139,7 @@
       }
     });
 
-    // === 3D THE NEIGHBOURHOOD LOGO (çok az yukarı kaldırıldı: 6.46) ===
+    // === 3D THE NEIGHBOURHOOD LOGO (çatı ve gövde tek çizgide birleştirildi) ===
     const logoMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(1.45, 1.42, 1.38),
       toneMapped: false,
@@ -1128,15 +1159,18 @@
 
     const extSettings = { depth: 0.08, bevelEnabled: false };
 
+    // Üst yatay çizgi
     topper.add(createRectMesh(-0.52, 0.66, 0.52, 0.72));
-    topper.add(createRectMesh(-0.52, 0.04, 0.52, 0.10));
+    // Sol ve sağ dikey duvarlar doğrudan çatının ana çizgisine (y = 0.04) iner
     topper.add(createRectMesh(-0.52, 0.04, -0.46, 0.72));
     topper.add(createRectMesh(0.46, 0.04, 0.52, 0.72));
 
+    // Sol "U" detay
     topper.add(createRectMesh(-0.36, 0.18, -0.30, 0.72));
     topper.add(createRectMesh(-0.10, 0.18, -0.04, 0.72));
     topper.add(createRectMesh(-0.36, 0.18, -0.04, 0.24));
 
+    // Sağ pencere
     topper.add(createRectMesh(0.08, 0.46, 0.40, 0.52));
     topper.add(createRectMesh(0.08, 0.20, 0.40, 0.26));
     topper.add(createRectMesh(0.08, 0.20, 0.14, 0.52));
@@ -1144,6 +1178,7 @@
     topper.add(createRectMesh(0.22, 0.20, 0.26, 0.52));
     topper.add(createRectMesh(0.08, 0.34, 0.40, 0.38));
 
+    // Çatı (ana yatay çizgi gövdeyle aynı kalınlıkta)
     const roofShape = new THREE.Shape();
     roofShape.moveTo(-0.76, 0.05);
     roofShape.lineTo(0.76, 0.05);
@@ -1161,6 +1196,7 @@
     roofGeo.translate(0, 0, -0.04);
     topper.add(new THREE.Mesh(roofGeo, logoMat));
 
+    // Sağ alt baca detayı
     topper.add(createRectMesh(0.41, -0.60, 0.47, -0.25));
     topper.add(createRectMesh(0.24, -0.60, 0.30, -0.42));
     topper.add(createRectMesh(0.24, -0.60, 0.47, -0.54));
@@ -1196,7 +1232,6 @@
     let nextModeTime = 6;
     let lastFrostUpdate = 0;
 
-    const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
@@ -1243,6 +1278,21 @@
         }
       }
       snowGeo.attributes.position.needsUpdate = true;
+
+      // Yeni dileğin yerleştiği süste 5 saniyelik yumuşak dalga efekti
+      if (pulseBauble && pulseStartTime >= 0) {
+        const elapsed = t - pulseStartTime;
+        if (elapsed > 5.0) {
+          pulseRing.visible = false;
+          pulseBauble = null;
+        } else {
+          pulseRing.lookAt(camera.position);
+          const cycle = (elapsed % 1.25) / 1.25;
+          const scale = 1.0 + cycle * 2.4;
+          pulseRing.scale.setScalar(scale);
+          pulseMat.opacity = (1 - cycle) * 0.85;
+        }
+      }
 
       controls.update();
       composer.render();
