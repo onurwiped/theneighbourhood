@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -47,10 +47,21 @@
       font-size: 13px;
       font-weight: 600;
       line-height: 1.45;
-      pointer-events: none;
       text-transform: uppercase;
       opacity: 0.9;
     }
+    .brand a {
+      color: #f4efe6;
+      opacity: 0.45;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: lowercase;
+      text-decoration: none;
+      pointer-events: auto;
+      display: inline-block;
+      margin-top: 2px;
+    }
+    .brand a:hover { opacity: 0.85; }
 
     .sub {
       position: fixed;
@@ -83,7 +94,6 @@
       -webkit-backdrop-filter: blur(10px);
     }
 
-    /* display:none yerine opacity/pointer-events kullanarak şarkının kapanmasını engeller */
     .mini-player {
       position: fixed;
       top: 72px;
@@ -178,14 +188,17 @@
 <body>
   <div class="grain"></div>
   <div class="vignette"></div>
-  <div class="brand">THE<br>NEIGHBOURHOOD<br><span style="opacity:.45;font-size:10px;letter-spacing:0.28em">@NBHDTIMES</span></div>
+  <div class="brand">
+    THE<br>NEIGHBOURHOOD<br>
+    <a href="https://instagram.com/nbhdtimes" target="_blank" rel="noopener noreferrer">instagram.com/nbhdtimes</a>
+  </div>
 
   <button class="audio-btn" id="togglePlayer">♫ Player</button>
 
   <div class="mini-player" id="miniPlayer">
     <div class="search-row">
-      <input type="text" id="songInput" placeholder="Şarkı adı veya YouTube linki..." />
-      <button id="playBtn">Çal</button>
+      <input type="text" id="songInput" placeholder="Song title or YouTube link..." />
+      <button id="playBtn">Play</button>
     </div>
     <div class="embed-box" id="embedBox">
       <iframe
@@ -194,12 +207,12 @@
         allowfullscreen>
       </iframe>
     </div>
-    <div class="hint-small" id="statusText">Şarkı adı yazıp Çal'a bas veya YouTube linki yapıştır</div>
+    <div class="hint-small" id="statusText">Type a song title and tap Play, or paste a YouTube link</div>
   </div>
 
-  <div class="sub">Döndürmek için sürükle • Yakınlaştır</div>
+  <div class="sub">Drag to rotate • Pinch to zoom</div>
 
-  <!-- Bağımsız arka plan sesi (%1) -->
+  <!-- Independent background audio (1%) -->
   <div id="bg-yt-player"></div>
 
   <script src="https://www.youtube.com/iframe_api"></script>
@@ -294,20 +307,20 @@
 
       const ytMatch = raw.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
       if (ytMatch) {
-        playVideoId(ytMatch[1], 'YouTube linki oynatılıyor');
+        playVideoId(ytMatch[1], 'Playing YouTube link');
         return;
       }
 
       const q = raw.toLowerCase();
       for (const [name, id] of Object.entries(trackMap)) {
         if (q.includes(name) || name.includes(q)) {
-          playVideoId(id, `Oynatılıyor: ${name.toUpperCase()}`);
+          playVideoId(id, `Playing: ${name.toUpperCase()}`);
           return;
         }
       }
 
       const searchUrl = `https://www.youtube.com/results?search_query=The+Neighbourhood+${encodeURIComponent(raw)}`;
-      statusText.innerHTML = `Katalogda yok — <a href="${searchUrl}" target="_blank" style="color:#ffd9a0;text-decoration:underline">YouTube'da bul & linki yapıştır</a>`;
+      statusText.innerHTML = `Not in catalog — <a href="${searchUrl}" target="_blank" style="color:#ffd9a0;text-decoration:underline">Find on YouTube & paste link</a>`;
     }
 
     playBtn.addEventListener('click', handleSearch);
@@ -336,7 +349,6 @@
     scene.background = new THREE.Color('#3a060a');
     scene.fog = new THREE.FogExp2('#3a060a', 0.055);
 
-    // Kamera biraz daha yukarıdan ve dengeli açıyla bakıyor
     const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 6.2, 13.8);
 
@@ -500,7 +512,7 @@
       treeGroup.add(b);
     }
 
-    // === SABİT PARLAK, ÇAKIŞMASIZ & BOŞLUKSUZ 3D LOGO ===
+    // === 3D THE NEIGHBOURHOOD LOGO ===
     const logoMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(1.45, 1.42, 1.38),
       toneMapped: false,
@@ -591,8 +603,6 @@
     function animate() {
       requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
-
-      // Ağaç ve logo artık sabit (otomatik dönüş yok)
 
       if (t >= nextModeTime) {
         lightMode = Math.floor(Math.random() * 4);
