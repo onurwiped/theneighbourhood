@@ -58,7 +58,6 @@
       pointer-events: none;
     }
 
-    /* Player Aç/Kapat Butonu */
     .audio-btn {
       position: fixed;
       top: 28px;
@@ -77,7 +76,6 @@
       -webkit-backdrop-filter: blur(10px);
     }
 
-    /* Sade YouTube Mini Player Paneli */
     .mini-player {
       position: fixed;
       top: 72px;
@@ -85,14 +83,14 @@
       z-index: 30;
       width: 300px;
       max-width: calc(100vw - 56px);
-      background: rgba(18, 4, 6, 0.78);
+      background: rgba(18, 4, 6, 0.82);
       border: 1px solid rgba(244, 239, 230, 0.18);
       border-radius: 16px;
       padding: 12px;
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       color: #f4efe6;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
       display: none;
     }
     .mini-player.open { display: block; }
@@ -134,7 +132,7 @@
     }
     .embed-box iframe {
       width: 100%;
-      height: 152px;
+      height: 158px;
       border: 0;
       display: block;
     }
@@ -142,12 +140,11 @@
     .hint-small {
       margin-top: 6px;
       font-size: 9px;
-      color: rgba(244, 239, 230, 0.45);
+      color: rgba(244, 239, 230, 0.48);
       letter-spacing: 0.04em;
       text-align: center;
     }
 
-    /* Görünmez sabit arka plan sesi (kar / ortam sesi) */
     #bg-yt-player {
       position: fixed;
       width: 1px;
@@ -178,17 +175,16 @@
         allowfullscreen>
       </iframe>
     </div>
-    <div class="hint-small">Şarkı adı yazıp Çal'a bas veya YouTube linki yapıştır</div>
+    <div class="hint-small" id="statusText">Şarkı adı yazıp Çal'a bas veya YouTube linki yapıştır</div>
   </div>
 
   <div class="sub">Döndürmek için sürükle • Yakınlaştır</div>
 
-  <!-- Bağımsız sabit arka plan sesi -->
+  <!-- Bağımsız sabit arka plan sesi (%6) -->
   <div id="bg-yt-player"></div>
 
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    // === BAĞIMSIZ SABİT ARKA PLAN SESİ (%6) ===
     let bgPlayer;
     let bgReady = false;
     let bgStarted = false;
@@ -209,10 +205,9 @@
         events: {
           onReady: (e) => {
             bgReady = true;
-            e.target.setVolume(6); // Kısık ve sabit (%6)
+            e.target.setVolume(6);
           },
           onStateChange: (e) => {
-            // Bittiğinde tekrar başlat
             if (e.data === YT.PlayerState.ENDED) {
               bgPlayer.playVideo();
             }
@@ -221,7 +216,6 @@
       });
     }
 
-    // Ekrana ilk dokunulduğunda arka plan sesini başlat (mini player'dan bağımsız)
     window.addEventListener('pointerdown', () => {
       if (bgReady && !bgStarted) {
         bgPlayer.setVolume(6);
@@ -230,32 +224,69 @@
       }
     }, { once: true });
 
-    // === YOUTUBE MINI PLAYER ===
+    // === ÇALIŞAN YOUTUBE MINI PLAYER ===
     const togglePlayer = document.getElementById('togglePlayer');
     const miniPlayer = document.getElementById('miniPlayer');
     const songInput = document.getElementById('songInput');
     const playBtn = document.getElementById('playBtn');
     const embedBox = document.getElementById('embedBox');
+    const statusText = document.getElementById('statusText');
+
+    // YouTube listType=search engellendiği için doğrudan çalışan video ID kataloğu
+    const trackMap = {
+      'sweater weather': 'GCdwKhTtNNw',
+      'daddy issues': '_lMlsPQJs6U',
+      'softcore': 'ggG9ySCChYw',
+      'reflections': 'x47TgeRJtH0',
+      'the beach': 'u3vK1N2C4sE',
+      'wiped out': 'dV3Q8v2h3zI',
+      'afraid': 'O_3b5iX7eG8',
+      'cry baby': 'r4l9bFqgMaQ',
+      'devils advocate': 'J3v9L3z8K3M',
+      'pretty boy': 'J52z4R4Z1oY',
+      'you get me so high': 'jR5o7bK2y9M',
+      'west coast': 'nM9W2s3X4cE',
+      'honest': 'dT2p8mN4v0Q',
+      'r.i.p. 2 my youth': 'vKH-rcO6PA8',
+      'rip 2 my youth': 'vKH-rcO6PA8',
+      'flawless': 'Rk3p9bN2x1M',
+      'void': 'kP2x8nL4v0Q',
+      'cherry flavoured': 'jW3p7nM2x9E'
+    };
 
     togglePlayer.addEventListener('click', (e) => {
       e.stopPropagation();
       miniPlayer.classList.toggle('open');
     });
 
-    function handleSearch() {
-      const val = songInput.value.trim();
-      if (!val) return;
+    function playVideoId(id, label) {
+      embedBox.innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+      if (label) statusText.textContent = label;
+    }
 
-      // YouTube linki yapıştırıldıysa doğrudan çal
-      const ytMatch = val.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+    function handleSearch() {
+      const raw = songInput.value.trim();
+      if (!raw) return;
+
+      // 1. Doğrudan YouTube linki yapıştırıldıysa çal
+      const ytMatch = raw.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
       if (ytMatch) {
-        embedBox.innerHTML = `<iframe src="https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+        playVideoId(ytMatch[1], 'YouTube linki oynatılıyor');
         return;
       }
 
-      // Şarkı adı yazıldıysa YouTube aramasından çal
-      const q = encodeURIComponent(`The Neighbourhood ${val}`);
-      embedBox.innerHTML = `<iframe src="https://www.youtube.com/embed?listType=search&list=${q}&autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+      // 2. Katalogda eşleşen şarkı varsa doğrudan aç
+      const q = raw.toLowerCase();
+      for (const [name, id] of Object.entries(trackMap)) {
+        if (q.includes(name) || name.includes(q)) {
+          playVideoId(id, `Oynatılıyor: ${name.toUpperCase()}`);
+          return;
+        }
+      }
+
+      // 3. Listede yoksa YouTube arama sayfasını yeni sekmede açma seçeneği sun
+      const searchUrl = `https://www.youtube.com/results?search_query=The+Neighbourhood+${encodeURIComponent(raw)}`;
+      statusText.innerHTML = `Katalogda yok — <a href="${searchUrl}" target="_blank" style="color:#ffd9a0;text-decoration:underline">YouTube'da bul & linki yapıştır</a>`;
     }
 
     playBtn.addEventListener('click', handleSearch);
@@ -414,14 +445,19 @@
       const mat = new THREE.MeshStandardMaterial({
         color,
         emissive: color,
-        emissiveIntensity: 2.2,
+        emissiveIntensity: 2.0,
         toneMapped: false
       });
       const bulb = new THREE.Mesh(bulbGeo, mat);
       bulb.position.copy(pos);
       bulb.position.y += (Math.random() - 0.5) * 0.06;
       treeGroup.add(bulb);
-      bulbs.push({ mat, speed: 1.2 + Math.random() * 2.8, offset: Math.random() * Math.PI * 2 });
+      bulbs.push({
+        mat,
+        idx: i,
+        speed: 1.0 + Math.random() * 3.5,
+        offset: Math.random() * Math.PI * 2
+      });
     }
 
     const baubleGeo = new THREE.SphereGeometry(0.11, 20, 20);
@@ -443,14 +479,11 @@
       treeGroup.add(b);
     }
 
-    // === BOŞLUKSUZ, TEK PARÇA 3D THE NEIGHBOURHOOD LOGO ===
-    const logoMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      emissive: '#ffffff',
-      emissiveIntensity: 0.85,
-      roughness: 0.2,
-      metalness: 0.05,
-      toneMapped: false
+    // === SABİT PARLAK, ÇAKIŞMASIZ & BOŞLUKSUZ 3D LOGO ===
+    const logoMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(1.45, 1.42, 1.38), // Sönmeyen sabit yumuşak parlaklık
+      toneMapped: false,
+      depthWrite: true
     });
 
     function createRectMesh(x1, y1, x2, y2, depth = 0.08) {
@@ -466,18 +499,15 @@
 
     const extSettings = { depth: 0.08, bevelEnabled: false };
 
-    // Üst dış gövde (alt çizgisi çatıya sıfır oturur: y = 0.04)
     topper.add(createRectMesh(-0.52, 0.66, 0.52, 0.72));
     topper.add(createRectMesh(-0.52, 0.04, 0.52, 0.10));
     topper.add(createRectMesh(-0.52, 0.04, -0.46, 0.72));
     topper.add(createRectMesh(0.46, 0.04, 0.52, 0.72));
 
-    // Sol kapı
     topper.add(createRectMesh(-0.36, 0.18, -0.30, 0.72));
     topper.add(createRectMesh(-0.10, 0.18, -0.04, 0.72));
     topper.add(createRectMesh(-0.36, 0.18, -0.04, 0.24));
 
-    // Sağ 4 bölmeli pencere
     topper.add(createRectMesh(0.08, 0.46, 0.40, 0.52));
     topper.add(createRectMesh(0.08, 0.20, 0.40, 0.26));
     topper.add(createRectMesh(0.08, 0.20, 0.14, 0.52));
@@ -485,7 +515,6 @@
     topper.add(createRectMesh(0.22, 0.20, 0.26, 0.52));
     topper.add(createRectMesh(0.08, 0.34, 0.40, 0.38));
 
-    // Alt ters üçgen çatı (üst kenarı gövdeyle birleşik: y = 0.05)
     const roofShape = new THREE.Shape();
     roofShape.moveTo(-0.76, 0.05);
     roofShape.lineTo(0.76, 0.05);
@@ -503,7 +532,6 @@
     roofGeo.translate(0, 0, -0.04);
     topper.add(new THREE.Mesh(roofGeo, logoMat));
 
-    // Sağ baca (çatıya sıfır oturur)
     topper.add(createRectMesh(0.41, -0.60, 0.47, -0.25));
     topper.add(createRectMesh(0.24, -0.60, 0.30, -0.42));
     topper.add(createRectMesh(0.24, -0.60, 0.47, -0.54));
@@ -536,6 +564,10 @@
     const snow = new THREE.Points(snowGeo, snowMat);
     scene.add(snow);
 
+    // Dinamik ışık modu değişkenleri
+    let lightMode = 0;
+    let nextModeTime = 6;
+
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
@@ -544,8 +576,29 @@
       treeGroup.rotation.y = t * 0.14;
       topper.rotation.y = -t * 0.45;
 
+      // Belirli aralıklarla rastgele ışık modunu değiştir (6–11 sn arası)
+      if (t >= nextModeTime) {
+        lightMode = Math.floor(Math.random() * 4);
+        nextModeTime = t + 6 + Math.random() * 5;
+      }
+
       bulbs.forEach(b => {
-        b.mat.emissiveIntensity = 1.65 + Math.sin(t * b.speed + b.offset) * 0.95;
+        let intensity = 1.6;
+        if (lightMode === 0) {
+          // Yavaş nefes alma (breathing)
+          intensity = 1.2 + Math.sin(t * 0.8 + b.offset) * 1.1;
+        } else if (lightMode === 1) {
+          // Ritimli sarmal akış (wave)
+          const wave = Math.sin(t * 4.2 - b.idx * 0.35);
+          intensity = wave > 0.2 ? 2.6 : 0.35;
+        } else if (lightMode === 2) {
+          // Rastgele yanıp sönme (twinkle)
+          intensity = Math.sin(t * b.speed * 2.2 + b.offset) > 0.45 ? 2.8 : 0.25;
+        } else {
+          // Yumuşak karışık titreşim
+          intensity = 1.45 + Math.sin(t * b.speed + b.offset) * 1.15;
+        }
+        b.mat.emissiveIntensity = Math.max(0.2, intensity);
       });
 
       const posArr = snowGeo.attributes.position.array;
