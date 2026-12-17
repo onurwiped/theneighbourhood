@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -10,7 +10,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #160406;
+      background-color: #200508;
       font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
       touch-action: none;
       -webkit-text-size-adjust: 100%;
@@ -25,7 +25,7 @@
       inset: 0;
       pointer-events: none;
       z-index: 10;
-      opacity: 0.08;
+      opacity: 0.06;
       background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
 
@@ -34,7 +34,7 @@
       inset: 0;
       pointer-events: none;
       z-index: 9;
-      background: radial-gradient(circle at 50% 45%, rgba(168,16,24,0) 35%, rgba(10,1,2,0.72) 100%);
+      background: radial-gradient(circle at 50% 45%, rgba(168,16,24,0) 45%, rgba(14,2,4,0.48) 100%);
     }
 
     .brand {
@@ -351,8 +351,8 @@
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#3a060a');
-    scene.fog = new THREE.FogExp2('#3a060a', 0.055);
+    scene.background = new THREE.Color('#4a0b10');
+    scene.fog = new THREE.FogExp2('#4a0b10', 0.028);
 
     const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 9.0, 14.5);
@@ -363,7 +363,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(dpr);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.28;
     document.body.appendChild(renderer.domElement);
 
     const composer = new EffectComposer(renderer);
@@ -395,17 +395,17 @@
       }
     });
 
-    scene.add(new THREE.AmbientLight('#ffd9d9', 0.35));
+    scene.add(new THREE.AmbientLight('#ffe4e4', 0.85));
 
-    const keyLight = new THREE.SpotLight('#ffe9cc', 65, 30, Math.PI / 4.5, 0.65);
+    const keyLight = new THREE.SpotLight('#ffe9cc', 95, 35, Math.PI / 4, 0.65);
     keyLight.position.set(5, 11, 7);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#ff2e3b', 1.4);
+    const rimLight = new THREE.DirectionalLight('#ff4d57', 1.8);
     rimLight.position.set(-7, 4, -6);
     scene.add(rimLight);
 
-    const bottomGlow = new THREE.PointLight('#ffaa55', 6, 10);
+    const bottomGlow = new THREE.PointLight('#ffbb66', 9, 14);
     bottomGlow.position.set(0, 0.8, 1.5);
     scene.add(bottomGlow);
 
@@ -414,7 +414,7 @@
 
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(14, 64),
-      new THREE.MeshStandardMaterial({ color: '#240306', roughness: 0.88, metalness: 0.1 })
+      new THREE.MeshStandardMaterial({ color: '#35070b', roughness: 0.85, metalness: 0.1 })
     );
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
@@ -526,7 +526,7 @@
       treeGroup.add(b);
     }
 
-    // === 3D THE NEIGHBOURHOOD LOGO (sivri uç ağacın ucuna değecek konumda) ===
+    // === 3D THE NEIGHBOURHOOD LOGO ===
     const logoMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(1.45, 1.42, 1.38),
       toneMapped: false,
@@ -542,7 +542,7 @@
     }
 
     const topper = new THREE.Group();
-    topper.position.set(0, 6.38, 0);
+    topper.position.set(0, 6.62, 0);
 
     const extSettings = { depth: 0.08, bevelEnabled: false };
 
