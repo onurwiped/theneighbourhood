@@ -57,105 +57,13 @@
       text-transform: uppercase;
       pointer-events: none;
     }
-
-    /* Ses kontrol butonu */
-    .audio-btn {
-      position: fixed;
-      top: 32px;
-      right: 32px;
-      z-index: 20;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(244, 239, 230, 0.25);
-      color: #f4efe6;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 11px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      cursor: pointer;
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      transition: background 0.2s ease;
-    }
-    .audio-btn:hover { background: rgba(255, 255, 255, 0.18); }
-
-    /* Görünmez YouTube oynatıcı */
-    #yt-player {
-      position: fixed;
-      width: 1px;
-      height: 1px;
-      opacity: 0;
-      pointer-events: none;
-      left: -9999px;
-      top: -9999px;
-    }
   </style>
 </head>
 <body>
   <div class="grain"></div>
   <div class="vignette"></div>
   <div class="brand">THE<br>NEIGHBOURHOOD<br><span style="opacity:.45;font-size:10px;letter-spacing:0.28em">@NBHDTIMES</span></div>
-  <button class="audio-btn" id="audioBtn">♫ Ses Aç</button>
   <div class="sub">Döndürmek için sürükle • Yakınlaştır</div>
-
-  <div id="yt-player"></div>
-
-  <!-- YouTube IFrame API -->
-  <script src="https://www.youtube.com/iframe_api"></script>
-  <script>
-    let player;
-    let isPlaying = false;
-    let playerReady = false;
-    const audioBtn = document.getElementById('audioBtn');
-
-    function onYouTubeIframeAPIReady() {
-      player = new YT.Player('yt-player', {
-        height: '1',
-        width: '1',
-        videoId: '7BrIJrjxVxA',
-        playerVars: {
-          autoplay: 0,
-          loop: 1,
-          playlist: '7BrIJrjxVxA',
-          controls: 0,
-          modestbranding: 1,
-          playsinline: 1
-        },
-        events: {
-          onReady: (e) => {
-            playerReady = true;
-            e.target.setVolume(20); // Kısık ses (%20)
-          }
-        }
-      });
-    }
-
-    function toggleAudio(forcePlay = false) {
-      if (!playerReady) return;
-      if (forcePlay && isPlaying) return;
-
-      if (!isPlaying) {
-        player.setVolume(20);
-        player.playVideo();
-        isPlaying = true;
-        audioBtn.textContent = '♫ Ses Kapat';
-      } else {
-        player.pauseVideo();
-        isPlaying = false;
-        audioBtn.textContent = '♫ Ses Aç';
-      }
-    }
-
-    audioBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleAudio();
-    });
-
-    // Kullanıcı ekrana ilk dokunduğunda sesi başlat
-    window.addEventListener('pointerdown', () => {
-      if (!isPlaying) toggleAudio(true);
-    }, { once: true });
-  </script>
 
   <script type="importmap">
     {
@@ -332,7 +240,7 @@
       treeGroup.add(b);
     }
 
-    // === BIREBIR THE NEIGHBOURHOOD 3D LOGO ===
+    // === BIREBIR THE NEIGHBOURHOOD 3D LOGO (Ters Ev Outline) ===
     const topper = new THREE.Group();
     topper.position.set(0, 7.05, 0);
 
@@ -358,29 +266,34 @@
       topper.add(bar);
     }
 
-    addBar(-0.52, 0.72, 0.52, 0.72);
-    addBar(-0.52, 0.06, 0.52, 0.06);
-    addBar(-0.52, 0.72, -0.52, 0.06);
-    addBar(0.52, 0.72, 0.52, 0.06);
+    // 1. Üst ev gövdesi (dış çerçeve)
+    addBar(-0.52, 0.72, 0.52, 0.72); // üst kenar
+    addBar(-0.52, 0.06, 0.52, 0.06); // alt kenar (çatıya bakan)
+    addBar(-0.52, 0.72, -0.52, 0.06); // sol duvar
+    addBar(0.52, 0.72, 0.52, 0.06);   // sağ duvar
 
+    // 2. Sol kapı (ters durduğu için üstten sarkan iç dikdörtgen)
     addBar(-0.36, 0.72, -0.36, 0.20);
     addBar(-0.04, 0.72, -0.04, 0.20);
     addBar(-0.36, 0.20, -0.04, 0.20);
 
-    addBar(0.08, 0.52, 0.40, 0.52);
-    addBar(0.08, 0.22, 0.40, 0.22);
-    addBar(0.08, 0.52, 0.08, 0.22);
-    addBar(0.40, 0.52, 0.40, 0.22);
-    addBar(0.24, 0.52, 0.24, 0.22, 0.042);
-    addBar(0.08, 0.37, 0.40, 0.37, 0.042);
+    // 3. Sağ pencere (4 bölmeli kare)
+    addBar(0.08, 0.52, 0.40, 0.52); // üst
+    addBar(0.08, 0.22, 0.40, 0.22); // alt
+    addBar(0.08, 0.52, 0.08, 0.22); // sol
+    addBar(0.40, 0.52, 0.40, 0.22); // sağ
+    addBar(0.24, 0.52, 0.24, 0.22, 0.042); // dikey artı
+    addBar(0.08, 0.37, 0.40, 0.37, 0.042); // yatay artı
 
-    addBar(-0.74, -0.04, 0.74, -0.04);
-    addBar(-0.74, -0.04, 0.0, -0.74);
-    addBar(0.74, -0.04, 0.0, -0.74);
+    // 4. Alt ters üçgen çatı (saçaklar gövdeden taşar)
+    addBar(-0.74, -0.04, 0.74, -0.04); // çatı yatay çizgisi
+    addBar(-0.74, -0.04, 0.0, -0.74);  // sol eğim
+    addBar(0.74, -0.04, 0.0, -0.74);   // sağ eğim
 
-    addBar(0.46, -0.29, 0.46, -0.66);
-    addBar(0.24, -0.52, 0.24, -0.66);
-    addBar(0.24, -0.66, 0.46, -0.66);
+    // 5. Sağ alttaki baca (ters evin çatısından aşağı inen)
+    addBar(0.46, -0.29, 0.46, -0.66); // sağ baca çizgisi
+    addBar(0.24, -0.52, 0.24, -0.66); // sol baca çizgisi
+    addBar(0.24, -0.66, 0.46, -0.66); // alt baca çizgisi
 
     topper.scale.setScalar(1.12);
     treeGroup.add(topper);
