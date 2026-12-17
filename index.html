@@ -354,7 +354,6 @@
     scene.background = new THREE.Color('#3a060a');
     scene.fog = new THREE.FogExp2('#3a060a', 0.055);
 
-    // Kamera biraz daha yukarıda
     const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 9.0, 14.5);
 
@@ -431,7 +430,6 @@
     const twigGeo = new THREE.ConeGeometry(0.29, 1.18, 5);
     twigGeo.rotateX(Math.PI / 2);
 
-    // Dengeli dal katmanları (aşırı dolgu yok, sadece küçük boşlukları kapatır)
     const tierCount = 16;
     for (let t = 0; t < tierCount; t++) {
       const progress = t / (tierCount - 1);
@@ -528,7 +526,7 @@
       treeGroup.add(b);
     }
 
-    // === 3D THE NEIGHBOURHOOD LOGO (ağaçtan ayrı, net konumda) ===
+    // === 3D THE NEIGHBOURHOOD LOGO (sivri uç ağacın ucuna değecek konumda) ===
     const logoMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(1.45, 1.42, 1.38),
       toneMapped: false,
@@ -544,7 +542,7 @@
     }
 
     const topper = new THREE.Group();
-    topper.position.set(0, 6.82, 0);
+    topper.position.set(0, 6.38, 0);
 
     const extSettings = { depth: 0.08, bevelEnabled: false };
 
