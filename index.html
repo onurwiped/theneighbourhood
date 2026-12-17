@@ -743,6 +743,41 @@
     trunk.position.y = 0.75;
     treeGroup.add(trunk);
 
+    // === YILBAŞI HEDİYE KUTULARI ===
+    function addGiftBox(x, z, w, h, d, boxColor, ribbonColor, rotY) {
+      const gift = new THREE.Group();
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color: boxColor, roughness: 0.45, metalness: 0.15 })
+      );
+      gift.add(box);
+
+      const ribMat = new THREE.MeshStandardMaterial({ color: ribbonColor, roughness: 0.25, metalness: 0.78 });
+      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.025, h + 0.025, d * 0.16), ribMat);
+      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.16, h + 0.025, d + 0.025), ribMat);
+      gift.add(rib1, rib2);
+
+      const bowGeo = new THREE.TorusGeometry(Math.min(w, d) * 0.14, 0.025, 8, 16);
+      const bow1 = new THREE.Mesh(bowGeo, ribMat);
+      bow1.position.set(0, h / 2 + 0.03, 0);
+      bow1.rotation.y = Math.PI / 4;
+      const bow2 = bow1.clone();
+      bow2.rotation.y = -Math.PI / 4;
+      gift.add(bow1, bow2);
+
+      gift.position.set(x, h / 2, z);
+      gift.rotation.y = rotY;
+      treeGroup.add(gift);
+    }
+
+    addGiftBox(-0.85, 0.95, 0.62, 0.42, 0.56, '#7a0e19', '#d4af37', 0.35);
+    addGiftBox(0.75, 1.05, 0.55, 0.52, 0.55, '#e6dfd5', '#b51220', -0.4);
+    addGiftBox(0.05, 1.25, 0.46, 0.32, 0.42, '#103b26', '#d4af37', 0.18);
+    addGiftBox(-1.15, -0.25, 0.58, 0.46, 0.52, '#d4af37', '#7a0e19', 0.7);
+    addGiftBox(1.15, 0.15, 0.66, 0.38, 0.54, '#2b0a0e', '#e6dfd5', -0.6);
+    addGiftBox(-0.35, -1.05, 0.52, 0.48, 0.52, '#b51220', '#e6dfd5', 0.25);
+    addGiftBox(0.55, -0.95, 0.44, 0.34, 0.44, '#0c2e1e', '#d4af37', -0.3);
+
     const foliageColors = ['#0c2e1e', '#103b26', '#0a2417', '#16472f'];
     const twigGeo = new THREE.ConeGeometry(0.29, 1.18, 5);
     twigGeo.rotateX(Math.PI / 2);
@@ -899,13 +934,15 @@
       return { ok: true };
     }
 
-    // === DOKUNUŞSAL SOFT CIRCLE DALGA (RADIAL GRADIENT SPRITE) ===
+    // === DOKUNUŞSAL SOFT CIRCLE DALGA (SAYFA YENİLENİNCE SIFIRLANIR) ===
     const clock = new THREE.Clock();
     let pulseBauble = null;
     let pulseStartTime = -1;
     let myBauble = null;
     let lastRemindTime = 0;
     let pendingHighlightHandle = localStorage.getItem('nbhd_my_wish_handle') || null;
+    let myWishClicks = 0;
+    let pulseDisabled = false;
 
     function createSoftCircleTexture() {
       const size = 256;
@@ -945,7 +982,7 @@
     treeGroup.add(pulseRing);
 
     function triggerBaublePulse(baubleMesh) {
-      if (!baubleMesh) return;
+      if (!baubleMesh || pulseDisabled) return;
       pulseBauble = baubleMesh;
       pulseStartTime = clock.getElapsedTime();
       pulseRing.position.copy(baubleMesh.position);
@@ -982,13 +1019,11 @@
       allWishes.length = 0;
       snapshot.forEach((doc) => {
         const d = doc.data();
-        if (isWishClean(d.message || '').ok) {
-          allWishes.push({
-            id: doc.id,
-            name: d.name || '@anonymous',
-            message: d.message || ''
-          });
-        }
+        allWishes.push({
+          id: doc.id,
+          name: d.name || '@anonymous',
+          message: d.message || ''
+        });
       });
       assignWishesToBaubles();
     }, (err) => {
@@ -1150,7 +1185,16 @@
 
       const hits = raycaster.intersectObjects(baubleMeshes, false);
       if (hits.length > 0) {
-        const list = hits[0].object.userData.wishes;
+        const clickedMesh = hits[0].object;
+        if (clickedMesh === myBauble && !pulseDisabled) {
+          myWishClicks++;
+          if (myWishClicks >= 2) {
+            pulseDisabled = true;
+            pulseRing.visible = false;
+            pulseBauble = null;
+          }
+        }
+        const list = clickedMesh.userData.wishes;
         if (list && list.length > 0) {
           currentList = list;
           currentIdx = 0;
@@ -1279,13 +1323,13 @@
       }
       snowGeo.attributes.position.needsUpdate = true;
 
-      // Kendi dileğimiz varsa her 20 saniyede bir soft circle dalga ile hatırlat
-      if (myBauble && !pulseBauble && t - lastRemindTime >= 20) {
+      // Kendi dileğimiz varsa ve bu oturumda 2 kez tıklanmadıysa her 20 saniyede bir hatırlat
+      if (myBauble && !pulseDisabled && !pulseBauble && t - lastRemindTime >= 20) {
         lastRemindTime = t;
         triggerBaublePulse(myBauble);
       }
 
-      if (pulseBauble && pulseStartTime >= 0) {
+      if (pulseBauble && !pulseDisabled && pulseStartTime >= 0) {
         const elapsed = t - pulseStartTime;
         if (elapsed > 5.0) {
           pulseRing.visible = false;
@@ -1293,9 +1337,9 @@
         } else {
           const cycle = (elapsed % 1.4) / 1.4;
           const easeOut = 1 - Math.pow(1 - cycle, 3);
-          const scale = 0.28 + easeOut * 1.15;
+          const scale = 0.18 + easeOut * 0.58;
           pulseRing.scale.set(scale, scale, 1);
-          pulseMat.opacity = (1 - easeOut) * 0.9;
+          pulseMat.opacity = (1 - easeOut) * 0.85;
         }
       }
 
