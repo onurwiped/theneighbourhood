@@ -45,12 +45,21 @@
       left: 28px;
       z-index: 11;
       color: #f4efe6;
-      letter-spacing: 0.22em;
-      font-size: 13px;
-      font-weight: 600;
-      line-height: 1.45;
-      text-transform: uppercase;
+      line-height: 1.35;
       opacity: 1;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .brand-title sup {
+      font-size: 9px;
+      font-weight: 400;
+      margin-left: 1px;
+      vertical-align: super;
     }
 
     .brand a {
@@ -58,13 +67,13 @@
       opacity: 0.78;
       font-size: 10px;
       font-weight: 400;
-      letter-spacing: 0.14em;
+      letter-spacing: 0.12em;
       text-transform: lowercase;
       text-decoration: none;
       border-bottom: none;
       pointer-events: auto;
       display: inline-block;
-      margin-top: 2px;
+      margin-top: 3px;
       transition: opacity 0.2s ease;
     }
     .brand a:hover {
@@ -72,20 +81,21 @@
     }
 
     .brand-partner {
-      margin-top: 3px;
+      margin-top: 2px;
       font-size: 9px;
       font-weight: 400;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.1em;
       text-transform: lowercase;
       color: rgba(244, 239, 230, 0.45);
       pointer-events: auto;
+      white-space: nowrap;
     }
 
     .brand-partner a {
       margin-top: 0;
       font-size: 9px;
       font-weight: 400;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.1em;
       color: #f4efe6;
       opacity: 0.78;
       text-decoration: none;
@@ -521,7 +531,7 @@
   <div class="grain"></div>
   <div class="vignette"></div>
   <div class="brand">
-    THE<br>NEIGHBOURHOOD<br>
+    <div class="brand-title">The Neighbourhood<sup>®</sup></div>
     <a href="https://instagram.com/nbhdtimes" target="_blank" rel="noopener noreferrer">instagram.com/nbhdtimes</a>
     <div class="brand-partner">
       in partnership with <a href="https://instagram.com/_scarylovebaby" target="_blank" rel="noopener noreferrer">@_scarylovebaby</a>
