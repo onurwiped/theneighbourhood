@@ -52,39 +52,52 @@
       text-transform: uppercase;
       opacity: 0.9;
     }
+
+    /* Senin sayfan: parlak, alt çizgisiz, tıklanabilir */
     .brand a {
-      color: #f4efe6;
-      opacity: 0.45;
+      color: #ffffff;
+      opacity: 0.92;
       font-size: 10px;
+      font-weight: 600;
       letter-spacing: 0.14em;
       text-transform: lowercase;
       text-decoration: none;
+      border-bottom: none;
       pointer-events: auto;
       display: inline-block;
       margin-top: 2px;
+      transition: opacity 0.2s ease, text-shadow 0.2s ease;
     }
-    .brand a:hover { opacity: 0.85; }
+    .brand a:hover {
+      opacity: 1;
+      text-shadow: 0 0 10px rgba(244, 239, 230, 0.55);
+    }
 
+    /* Yardımcı yazı ("in partnership with") soluk kalır */
     .brand-partner {
       margin-top: 3px;
       font-size: 9px;
       font-weight: 400;
       letter-spacing: 0.12em;
       text-transform: lowercase;
-      color: rgba(244, 239, 230, 0.45);
+      color: rgba(244, 239, 230, 0.42);
       pointer-events: auto;
     }
+
+    /* Partner sayfa ismi: parlak, alt çizgisiz, tıklanabilir */
     .brand-partner a {
       margin-top: 0;
       font-size: 9px;
+      font-weight: 600;
       letter-spacing: 0.12em;
-      opacity: 0.78;
-      border-bottom: 1px solid rgba(244, 239, 230, 0.22);
-      transition: opacity 0.2s ease, border-color 0.2s ease;
+      color: #ffffff;
+      opacity: 0.92;
+      text-decoration: none;
+      border-bottom: none;
     }
     .brand-partner a:hover {
       opacity: 1;
-      border-bottom-color: rgba(244, 239, 230, 0.8);
+      text-shadow: 0 0 10px rgba(244, 239, 230, 0.55);
     }
 
     .sub {
@@ -1158,7 +1171,7 @@
           myBauble = targetBauble;
           pendingHighlightHandle = null;
           if (!pulseDisabled) {
-            cycleBaubleIdx = 1; // Önce kendi dalgamız yansın, sonra diğerlerine geçsin
+            cycleBaubleIdx = 1;
             triggerBaublePulse(targetBauble);
           }
         }
@@ -1507,7 +1520,6 @@
       }
       snowGeo.attributes.position.needsUpdate = true;
 
-      // 1. Aktif dalga varsa oynat
       if (pulseBauble && pulseStartTime >= 0) {
         const elapsed = t - pulseStartTime;
         if (elapsed > 4.2) {
@@ -1522,7 +1534,6 @@
           pulseMat.opacity = (1 - easeOut) * 0.85;
         }
       } else {
-        // 2. Aktif dalga yoksa: ilk turda kendi dileğimiz öncelikli, sonrasında 12 sn arayla diğerleri
         const waitTime = cycleBaubleIdx === 0 ? 3 : 12;
         if (t - lastAutoPulseTime >= waitTime) {
           const filledBaubles = baubleMeshes.filter(b => b.userData.wishes && b.userData.wishes.length > 0);
