@@ -752,11 +752,10 @@
     }
 
     async function checkBanStatus() {
-      // Eski hatalı localStorage kilidini temizle
       localStorage.removeItem('nbhd_banned');
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 3000);
+        const timer = setTimeout(() => ctrl.abort(), 2500);
         const ipRes = await fetch('https://api.ipify.org?format=json', { signal: ctrl.signal });
         clearTimeout(timer);
         const ipData = await ipRes.json();
@@ -1255,11 +1254,12 @@
       submitWishBtn.textContent = 'Saving...';
 
       try {
+        // 1. Önce sayfa açılırken çekilen currentUserIp'yi kullan; yoksa max 1.5 sn bekle
         let userIp = currentUserIp;
         if (!userIp || userIp === 'unknown') {
           try {
             const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 2500);
+            const timer = setTimeout(() => ctrl.abort(), 1500);
             const ipRes = await fetch('https://api.ipify.org?format=json', { signal: ctrl.signal });
             clearTimeout(timer);
             const ipData = await ipRes.json();
@@ -1270,19 +1270,24 @@
           }
         }
 
-        const nameSnap = await getDocs(query(wishesCol, where('name', '==', handle)));
+        // 2. İsim ve IP kontrolünü sıralı değil PARALEL (aynı anda) çalıştır
+        const checks = [getDocs(query(wishesCol, where('name', '==', handle)))];
+        if (userIp !== 'unknown') {
+          checks.push(getDocs(query(wishesCol, where('ip', '==', userIp))));
+        }
+
+        const [nameSnap, ipSnap] = await Promise.all(checks);
+
         if (!nameSnap.empty) {
           alert('This Instagram username has already left a wish.');
           return;
         }
-        if (userIp !== 'unknown') {
-          const ipSnap = await getDocs(query(wishesCol, where('ip', '==', userIp)));
-          if (!ipSnap.empty) {
-            alert('Only one wish is allowed per device/IP.');
-            return;
-          }
+        if (ipSnap && !ipSnap.empty) {
+          alert('Only one wish is allowed per device/IP.');
+          return;
         }
 
+        // 3. Dalga kilidini hemen kur ve kaydet
         pendingHighlightHandle = handle;
         localStorage.setItem('nbhd_my_wish_handle', handle);
         localStorage.setItem('nbhd_wish_sent', 'true');
@@ -1306,7 +1311,7 @@
         localStorage.removeItem('nbhd_my_wish_handle');
         pendingHighlightHandle = null;
         console.error('Failed to save wish:', err);
-        alert('Could not save wish. Please try again.');
+        alert('Error: ' + (err.message || 'Could not save wish.'));
       } finally {
         isSubmitting = false;
         submitWishBtn.disabled = false;
