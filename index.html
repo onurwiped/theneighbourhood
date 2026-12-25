@@ -721,7 +721,7 @@
     const wishesCol = collection(db, 'wishes');
     const bannedCol = collection(db, 'banned_ips');
 
-    // === ANTI-CHEAT & IP BAN SİSTEMİ ===
+    // === GÜVENLİ IP BAN SİSTEMİ (YALNIZCA GERÇEK SPAM İÇİN, MOBİL/IPAD DOSTU) ===
     const banScreen = document.getElementById('banScreen');
     const banReasonEl = document.getElementById('banReason');
     let currentUserIp = 'unknown';
@@ -737,14 +737,13 @@
     async function banUserIp(reason) {
       if (isBanned) return;
       lockSite(reason);
-      localStorage.setItem('nbhd_banned', 'true');
       if (currentUserIp && currentUserIp !== 'unknown') {
         try {
           const existing = await getDocs(query(bannedCol, where('ip', '==', currentUserIp)));
           if (existing.empty) {
             await addDoc(bannedCol, {
               ip: currentUserIp,
-              reason: reason || 'tampering',
+              reason: reason || 'spam',
               createdAt: serverTimestamp()
             });
           }
@@ -753,10 +752,8 @@
     }
 
     async function checkBanStatus() {
-      if (localStorage.getItem('nbhd_banned') === 'true') {
-        lockSite('Your access has been permanently restricted.');
-        return;
-      }
+      // Eski hatalı localStorage kilidini temizle
+      localStorage.removeItem('nbhd_banned');
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 3000);
@@ -767,24 +764,12 @@
         if (currentUserIp !== 'unknown') {
           const snap = await getDocs(query(bannedCol, where('ip', '==', currentUserIp)));
           if (!snap.empty) {
-            localStorage.setItem('nbhd_banned', 'true');
             lockSite('Your IP address has been banned from this site.');
           }
         }
       } catch (_) {}
     }
     checkBanStatus();
-
-    // Basit DevTools açık kalma kontrolü (yalnızca masaüstünde)
-    if (!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
-      setInterval(() => {
-        const widthDiff = window.outerWidth - window.innerWidth > 170;
-        const heightDiff = window.outerHeight - window.innerHeight > 170;
-        if ((widthDiff || heightDiff) && !isBanned) {
-          banUserIp('Developer tools / console tampering detected.');
-        }
-      }, 2500);
-    }
 
     // === THREE.JS SCENE ===
     const scene = new THREE.Scene();
@@ -1127,6 +1112,7 @@
 
     // === FIREBASE DİLEKLERİ MEVCUT SÜSLERE DAĞIT & OTOMATİK KİLİT SENKRONİZASYONU ===
     const allWishes = [];
+    let isSubmitting = false;
 
     function assignWishesToBaubles() {
       baubleMeshes.forEach(b => {
@@ -1150,7 +1136,6 @@
         }
       });
 
-      // Kalıcı çözüm: Firebase'den bu kullanıcının kaydı silindiyse tarayıcı kilidini otomatik sıfırla
       if (savedHandle && !myBauble && !isSubmitting) {
         localStorage.removeItem('nbhd_wish_sent');
         localStorage.removeItem('nbhd_my_wish_handle');
@@ -1164,8 +1149,6 @@
         openWishBtn.textContent = '✦ + Wish';
       }
     }
-
-    let isSubmitting = false;
 
     const qWishes = query(wishesCol, orderBy('createdAt', 'desc'), limit(200));
     onSnapshot(qWishes, (snapshot) => {
@@ -1261,7 +1244,6 @@
 
       const handle = '@' + rawHandle;
 
-      // 1. Önce bellekteki listeden anında kontrol et (bekleme yok)
       const existsLocally = allWishes.some(w => w.name.toLowerCase() === handle);
       if (existsLocally) {
         alert('This Instagram username has already left a wish.');
@@ -1273,7 +1255,6 @@
       submitWishBtn.textContent = 'Saving...';
 
       try {
-        // 2. IP sorgusuna max 2.5 sn timeout koy ki "Checking..." hiç takılmasın
         let userIp = currentUserIp;
         if (!userIp || userIp === 'unknown') {
           try {
@@ -1289,7 +1270,6 @@
           }
         }
 
-        // 3. Firestore'dan aynı kullanıcı adı ve aynı IP kontrolü
         const nameSnap = await getDocs(query(wishesCol, where('name', '==', handle)));
         if (!nameSnap.empty) {
           alert('This Instagram username has already left a wish.');
@@ -1303,7 +1283,6 @@
           }
         }
 
-        // 4. Dalga kilidini ve handle'ı addDoc ÖNCESİNDE ayarla ki onSnapshot anında yakalasın
         pendingHighlightHandle = handle;
         localStorage.setItem('nbhd_my_wish_handle', handle);
         localStorage.setItem('nbhd_wish_sent', 'true');
@@ -1323,7 +1302,6 @@
         wishMessage.value = '';
         wishModal.classList.remove('open');
       } catch (err) {
-        // Hata olursa kilidi geri al
         localStorage.removeItem('nbhd_wish_sent');
         localStorage.removeItem('nbhd_my_wish_handle');
         pendingHighlightHandle = null;
@@ -1375,7 +1353,7 @@
       }
     });
 
-    // === 3D THE NEIGHBOURHOOD LOGO (çatı ve gövde tek çizgide birleştirildi) ===
+    // === 3D THE NEIGHBOURHOOD LOGO ===
     const logoMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(1.45, 1.42, 1.38),
       toneMapped: false,
