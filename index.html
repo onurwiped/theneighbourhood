@@ -65,6 +65,28 @@
     }
     .brand a:hover { opacity: 0.85; }
 
+    .brand-partner {
+      margin-top: 3px;
+      font-size: 9px;
+      font-weight: 400;
+      letter-spacing: 0.12em;
+      text-transform: lowercase;
+      color: rgba(244, 239, 230, 0.45);
+      pointer-events: auto;
+    }
+    .brand-partner a {
+      margin-top: 0;
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      opacity: 0.78;
+      border-bottom: 1px solid rgba(244, 239, 230, 0.22);
+      transition: opacity 0.2s ease, border-color 0.2s ease;
+    }
+    .brand-partner a:hover {
+      opacity: 1;
+      border-bottom-color: rgba(244, 239, 230, 0.8);
+    }
+
     .sub {
       position: fixed;
       bottom: 22px;
@@ -493,6 +515,9 @@
   <div class="brand">
     THE<br>NEIGHBOURHOOD<br>
     <a href="https://instagram.com/nbhdtimes" target="_blank" rel="noopener noreferrer">instagram.com/nbhdtimes</a>
+    <div class="brand-partner">
+      in partnership with <a href="https://instagram.com/_scarylovebaby" target="_blank" rel="noopener noreferrer">@_scarylovebaby</a>
+    </div>
   </div>
 
   <button class="audio-btn" id="togglePlayer">♫ Player</button>
