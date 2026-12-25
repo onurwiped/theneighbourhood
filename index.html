@@ -721,7 +721,7 @@
     const wishesCol = collection(db, 'wishes');
     const bannedCol = collection(db, 'banned_ips');
 
-    // === GÜVENLİ IP BAN SİSTEMİ (YALNIZCA GERÇEK SPAM İÇİN, MOBİL/IPAD DOSTU) ===
+    // === GÜVENLİ IP BAN SİSTEMİ (MOBİL/IPAD DOSTU) ===
     const banScreen = document.getElementById('banScreen');
     const banReasonEl = document.getElementById('banReason');
     let currentUserIp = 'unknown';
@@ -755,7 +755,7 @@
       localStorage.removeItem('nbhd_banned');
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 2500);
+        const timer = setTimeout(() => ctrl.abort(), 2000);
         const ipRes = await fetch('https://api.ipify.org?format=json', { signal: ctrl.signal });
         clearTimeout(timer);
         const ipData = await ipRes.json();
@@ -1038,15 +1038,16 @@
       return { ok: true };
     }
 
-    // === DOKUNUŞSAL SOFT CIRCLE DALGA (SAYFA YENİLENİNCE SIFIRLANIR) ===
+    // === DOKUNUŞSAL SOFT CIRCLE DALGA (ÖNCE BİZİMKİ, SONRA 12 SN'DE BİR DİĞERLERİ) ===
     const clock = new THREE.Clock();
     let pulseBauble = null;
     let pulseStartTime = -1;
     let myBauble = null;
-    let lastRemindTime = 0;
     let pendingHighlightHandle = localStorage.getItem('nbhd_my_wish_handle') || null;
     let myWishClicks = 0;
     let pulseDisabled = false;
+    let cycleBaubleIdx = 0;
+    let lastAutoPulseTime = 0;
 
     function createSoftCircleTexture() {
       const size = 256;
@@ -1086,9 +1087,10 @@
     treeGroup.add(pulseRing);
 
     function triggerBaublePulse(baubleMesh) {
-      if (!baubleMesh || pulseDisabled) return;
+      if (!baubleMesh) return;
       pulseBauble = baubleMesh;
       pulseStartTime = clock.getElapsedTime();
+      lastAutoPulseTime = pulseStartTime;
       pulseRing.position.copy(baubleMesh.position);
       pulseRing.visible = true;
     }
@@ -1130,8 +1132,10 @@
             (pendingHighlightHandle && w.name.toLowerCase() === pendingHighlightHandle.toLowerCase())) {
           myBauble = targetBauble;
           pendingHighlightHandle = null;
-          triggerBaublePulse(targetBauble);
-          lastRemindTime = clock.getElapsedTime();
+          if (!pulseDisabled) {
+            cycleBaubleIdx = 1; // Önce kendi dalgamız yansın, sonra diğerlerine geçsin
+            triggerBaublePulse(targetBauble);
+          }
         }
       });
 
@@ -1254,7 +1258,6 @@
       submitWishBtn.textContent = 'Saving...';
 
       try {
-        // 1. Önce sayfa açılırken çekilen currentUserIp'yi kullan; yoksa max 1.5 sn bekle
         let userIp = currentUserIp;
         if (!userIp || userIp === 'unknown') {
           try {
@@ -1270,7 +1273,6 @@
           }
         }
 
-        // 2. İsim ve IP kontrolünü sıralı değil PARALEL (aynı anda) çalıştır
         const checks = [getDocs(query(wishesCol, where('name', '==', handle)))];
         if (userIp !== 'unknown') {
           checks.push(getDocs(query(wishesCol, where('ip', '==', userIp))));
@@ -1287,7 +1289,6 @@
           return;
         }
 
-        // 3. Dalga kilidini hemen kur ve kaydet
         pendingHighlightHandle = handle;
         localStorage.setItem('nbhd_my_wish_handle', handle);
         localStorage.setItem('nbhd_wish_sent', 'true');
@@ -1345,8 +1346,10 @@
           myWishClicks++;
           if (myWishClicks >= 2) {
             pulseDisabled = true;
-            pulseRing.visible = false;
-            pulseBauble = null;
+            if (pulseBauble === myBauble) {
+              pulseRing.visible = false;
+              pulseBauble = null;
+            }
           }
         }
         const list = clickedMesh.userData.wishes;
@@ -1479,22 +1482,38 @@
       }
       snowGeo.attributes.position.needsUpdate = true;
 
-      if (myBauble && !pulseDisabled && !pulseBauble && t - lastRemindTime >= 20) {
-        lastRemindTime = t;
-        triggerBaublePulse(myBauble);
-      }
-
-      if (pulseBauble && !pulseDisabled && pulseStartTime >= 0) {
+      // 1. Aktif dalga varsa oynat
+      if (pulseBauble && pulseStartTime >= 0) {
         const elapsed = t - pulseStartTime;
-        if (elapsed > 5.0) {
+        if (elapsed > 4.2) {
           pulseRing.visible = false;
           pulseBauble = null;
+          lastAutoPulseTime = t;
         } else {
           const cycle = (elapsed % 1.4) / 1.4;
           const easeOut = 1 - Math.pow(1 - cycle, 3);
           const scale = 0.18 + easeOut * 0.58;
           pulseRing.scale.set(scale, scale, 1);
           pulseMat.opacity = (1 - easeOut) * 0.85;
+        }
+      } else {
+        // 2. Aktif dalga yoksa: ilk turda kendi dileğimiz öncelikli, sonrasında 12 sn arayla diğerleri
+        const waitTime = cycleBaubleIdx === 0 ? 3 : 12;
+        if (t - lastAutoPulseTime >= waitTime) {
+          const filledBaubles = baubleMeshes.filter(b => b.userData.wishes && b.userData.wishes.length > 0);
+          if (filledBaubles.length > 0) {
+            let target = null;
+            if (cycleBaubleIdx === 0 && myBauble && !pulseDisabled) {
+              target = myBauble;
+            } else {
+              const others = myBauble ? filledBaubles.filter(b => b !== myBauble) : filledBaubles;
+              const pool = others.length > 0 ? others : filledBaubles;
+              target = pool[cycleBaubleIdx % pool.length];
+            }
+            cycleBaubleIdx++;
+            lastAutoPulseTime = t;
+            triggerBaublePulse(target);
+          }
         }
       }
 
